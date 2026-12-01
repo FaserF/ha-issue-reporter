@@ -1,9 +1,11 @@
 # Home Assistant Issue Reporter
 
+<!-- ha-marketplace:exclude-start -->
 [![CI](https://github.com/FaserF/ha-issue-reporter/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/ha-issue-reporter/actions/workflows/ci.yml)
 [![Linter](https://github.com/FaserF/ha-issue-reporter/actions/workflows/linter.yml/badge.svg)](https://github.com/FaserF/ha-issue-reporter/actions/workflows/linter.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/ha-issue-reporter?style=flat-square)](https://github.com/FaserF/ha-issue-reporter/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+<!-- ha-marketplace:exclude-end -->
 
 A **Spook-inspired Home Assistant helper integration** that monitors custom integration logs and Supervisor add-on logs with minimal overhead, filters out local/transient errors, masks sensitive secrets & PII across 4 security layers, deduplicates across existing GitHub issues with version intelligence, and automatically fills target repositories' GitHub Issue Templates.
 
@@ -73,10 +75,11 @@ A **Spook-inspired Home Assistant helper integration** that monitors custom inte
 
 ---
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### Via HACS (Recommended)
-1. Open HACS in Home Assistant -> **Integrations** -> 3-dot menu -> **Custom repositories**.
+### Via Home Assistant Marketplace (fka HACS) (Recommended)
+1. Open Home Assistant Marketplace (fka HACS) in Home Assistant -> **Integrations** -> 3-dot menu -> **Custom repositories**.
 2. Add `https://github.com/FaserF/ha-issue-reporter` with category **Integration**.
 3. Install **Issue Reporter** and restart Home Assistant.
 
@@ -86,10 +89,11 @@ A **Spook-inspired Home Assistant helper integration** that monitors custom inte
 3. Restart Home Assistant.
 
 ---
+<!-- ha-marketplace:exclude-end -->
 
 ## Removal
 1. Go to **Settings -> Devices & services -> Issue Reporter** -> 3-dot menu -> **Delete**.
-2. Uninstall via HACS or delete `<config>/custom_components/issue_reporter/` and restart Home Assistant.
+2. Uninstall via Home Assistant Marketplace (fka HACS) or delete `<config>/custom_components/issue_reporter/` and restart Home Assistant.
 
 ---
 

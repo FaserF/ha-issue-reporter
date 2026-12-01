@@ -1,10 +1,21 @@
 {
   "domain": "issue_reporter",
   "name": "Issue Reporter",
-  "after_dependencies": ["hassio"],
-  "codeowners": ["@FaserF"],
+  "after_dependencies": [
+    "hassio"
+  ],
+  "categories": [
+    "computers_network.cloud_developer_tools",
+    "computers_network.monitoring"
+  ],
+  "codeowners": [
+    "@FaserF"
+  ],
   "config_flow": true,
-  "dependencies": ["http", "repairs"],
+  "dependencies": [
+    "http",
+    "repairs"
+  ],
   "documentation": "https://github.com/FaserF/ha-issue-reporter",
   "integration_type": "service",
   "iot_class": "cloud_polling",

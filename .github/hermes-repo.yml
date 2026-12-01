@@ -4,6 +4,12 @@
 # Repository Type: ha-integration | ha-addon | go | python | generic
 type: ha-integration
 
+ha_integration:
+  domain: issue_reporter
+  categories:
+    - computers_network.cloud_developer_tools
+    - computers_network.monitoring
+
 # Profile: full (all workflows, deep testing, OpenHands solver) | minimal (lightweight linter, basic CI)
 profile: full
 
