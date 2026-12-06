@@ -58,6 +58,7 @@ A **Spook-inspired Home Assistant helper integration** that monitors custom inte
 ## Configuration & Options
 
 ### Initial Setup (Config Flow)
+
 1. Go to **Settings -> Devices & services -> Add Integration -> Issue Reporter**.
 2. Choose primary GitHub authentication: **GitHub App (Bot PEM)**, **GitHub OAuth Device Flow**, or **Personal Access Token (PAT)**.
 3. *(Optional, for GitHub App)* Configure a fallback PAT / OAuth token for 3rd-party repositories where the App is not installed, or skip to restrict strictly to installed repos.
@@ -68,6 +69,7 @@ A **Spook-inspired Home Assistant helper integration** that monitors custom inte
    - **Custom Redactions:** Comma-separated private domains or keywords to always mask.
 
 ### Options Flow Parameters
+
 - **General & Safety:** Owner filter mode/list, global dry-run, default minimum severity, minimum occurrences & window, cooldown hours, hourly & per-repo daily caps, skip outdated versions, allow dev/edge builds, comment on newer version, add-on poll interval.
 - **Local Error Filters:** Toggle ignore rules for Network/Timeout/DNS/502–504 errors, Authentication/401/403 errors, Rate Limits (429), Lifecycle/Shutdown cancellations, plus custom ignore regex patterns.
 - **Privacy & Redaction:** Custom literal domains/words, custom redaction regexes, and Strict High-Entropy Leak Guard toggle.
@@ -79,11 +81,13 @@ A **Spook-inspired Home Assistant helper integration** that monitors custom inte
 ## Installation
 
 ### Via Home Assistant Marketplace (fka HACS) (Recommended)
+
 1. Open Home Assistant Marketplace (fka HACS) in Home Assistant -> **Integrations** -> 3-dot menu -> **Custom repositories**.
 2. Add `https://github.com/FaserF/ha-issue-reporter` with category **Integration**.
 3. Install **Issue Reporter** and restart Home Assistant.
 
 ### Manual Installation
+
 1. Download the latest `issue_reporter.zip` from [Releases](https://github.com/FaserF/ha-issue-reporter/releases).
 2. Extract into `<config>/custom_components/issue_reporter/`.
 3. Restart Home Assistant.
@@ -92,12 +96,14 @@ A **Spook-inspired Home Assistant helper integration** that monitors custom inte
 <!-- ha-marketplace:exclude-end -->
 
 ## Removal
+
 1. Go to **Settings -> Devices & services -> Issue Reporter** -> 3-dot menu -> **Delete**.
 2. Uninstall via Home Assistant Marketplace (fka HACS) or delete `<config>/custom_components/issue_reporter/` and restart Home Assistant.
 
 ---
 
 ## Known Limitations & Data Updates
+
 - Custom integration logs are captured live in memory after Home Assistant starts (plus a one-time recent core log backfill on startup on HAOS).
 - Add-on log monitoring requires Home Assistant Supervisor (`Home Assistant OS` or `Supervised`).
 - Supervisor add-ons are polled on a configurable interval (default: 10 minutes), while GitHub repository metadata and issue templates are cached locally for 24 hours (6 hours for latest release tags).
@@ -105,6 +111,7 @@ A **Spook-inspired Home Assistant helper integration** that monitors custom inte
 ---
 
 ## Troubleshooting
+
 - **Pending Drafts not posting:** Check if **Global Dry-Run** is enabled or the target is set to `approval` mode (check **Settings -> System -> Repairs**).
 - **Target skipped with `outdated_version`:** Update the integration or add-on to the latest release, or enable *Allow dev/edge builds* / disable *Skip outdated versions* in Options.
 - **Leak Guard aborted an issue:** Open the Repair notification or run `issue_reporter.test_redaction` to identify the unmasked string and add a custom redaction rule if needed.
@@ -112,4 +119,5 @@ A **Spook-inspired Home Assistant helper integration** that monitors custom inte
 ---
 
 ## Contributing & License
+
 Contributions are welcome! Distributed under the [MIT License](LICENSE).
