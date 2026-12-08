@@ -68,7 +68,20 @@ class ReporterStateStore:
         self.dirty = False
 
     def store_draft(self, draft: PendingDraft) -> None:
-        """Store draft while keeping bounded history."""
+        """Store draft while deduplicating by fingerprint/title and keeping bounded history."""
+        duplicate_ids = [
+            existing_id
+            for existing_id, existing in self.pending_drafts.items()
+            if (
+                existing.fingerprint == draft.fingerprint
+                or (
+                    existing.repo == draft.repo
+                    and existing.title == draft.title
+                )
+            )
+        ]
+        for existing_id in duplicate_ids:
+            self.pending_drafts.pop(existing_id, None)
         self.pending_drafts[draft.draft_id] = draft
         while len(self.pending_drafts) > MAX_DRAFTS_STORED:
             oldest = next(iter(self.pending_drafts))

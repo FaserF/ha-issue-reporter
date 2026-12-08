@@ -35,6 +35,13 @@ _VOLATILE_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<= )\*\d+\b"), "<CONN>"),
     (re.compile(r"\b0x[0-9a-fA-F]+\b"), "<HEX>"),
     (re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b"), "<IP>"),
+    (
+        re.compile(
+            r"\b(?:sensor|binary_sensor|switch|number|select|button|text|climate|cover|light|media_player|update|device_tracker|calendar)\.[a-z0-9_]+\b"
+        ),
+        "<ENTITY>",
+    ),
+    (re.compile(r"\bAttempt \d+\b", re.IGNORECASE), "Attempt <N>"),
     (re.compile(r"\b\d{4,}\b"), "<NUM>"),
     (re.compile(r"'[^']{4,}'"), "'<STR>'"),
     (re.compile(r'"[^"]{4,}"'), '"<STR>"'),

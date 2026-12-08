@@ -75,6 +75,10 @@ NETWORK_PATTERNS: tuple[re.Pattern[str], ...] = (
         r"\berror in sending keep\s*alive\b|\btimed out waiting for message\b|\bstream errored out\b|WhatsApp server rejected message with error:\s*\d+\b",
         re.IGNORECASE,
     ),
+    re.compile(
+        r"\bAttempt \d+ failed (?:fetching|updating|connecting)\b|\bBackground (?:provider )?refresh failed\b|\bConnection closed event received\b",
+        re.IGNORECASE,
+    ),
 )
 
 AUTH_PATTERNS: tuple[re.Pattern[str], ...] = (
