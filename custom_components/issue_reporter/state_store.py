@@ -74,10 +74,7 @@ class ReporterStateStore:
             for existing_id, existing in self.pending_drafts.items()
             if (
                 existing.fingerprint == draft.fingerprint
-                or (
-                    existing.repo == draft.repo
-                    and existing.title == draft.title
-                )
+                or (existing.repo == draft.repo and existing.title == draft.title)
             )
         ]
         for existing_id in duplicate_ids:
