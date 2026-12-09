@@ -111,6 +111,10 @@ LIFECYCLE_PATTERNS: tuple[re.Pattern[str], ...] = (
         r"\bCancelledError\b|Task was destroyed|Event loop is closed", re.IGNORECASE
     ),
     re.compile(r"Home Assistant is shutting down", re.IGNORECASE),
+    re.compile(
+        r"EMERGENCY LOAD SHEDDING ACTIVATED|temporarily suspended to prevent system freeze",
+        re.IGNORECASE,
+    ),
 )
 
 
