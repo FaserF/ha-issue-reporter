@@ -10,7 +10,7 @@ from homeassistant.components import persistent_notification
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.issue_reporter.const import (
+from custom_components.ha_sentinel.const import (
     AUTH_PAT,
     CONF_AUTH_METHOD,
     CONF_DRAFT_NOTIFICATION_MODE,
@@ -29,8 +29,8 @@ from custom_components.issue_reporter.const import (
     MOBILE_ACTION_DISMISS_PREFIX,
     OWNER_FILTER_SELF,
 )
-from custom_components.issue_reporter.models import LogEvent
-from custom_components.issue_reporter.notifications import (
+from custom_components.ha_sentinel.models import LogEvent
+from custom_components.ha_sentinel.notifications import (
     DraftActionView,
     draft_notification_id,
 )
@@ -68,31 +68,31 @@ async def _setup_entry(
     entry.add_to_hass(hass)
     with (
         patch(
-            "custom_components.issue_reporter.discovery.async_get_custom_components",
+            "custom_components.ha_sentinel.discovery.async_get_custom_components",
             return_value=mock_custom_components,
         ),
         patch(
-            "custom_components.issue_reporter.discovery.is_hassio",
+            "custom_components.ha_sentinel.discovery.is_hassio",
             return_value=False,
         ),
         patch(
-            "custom_components.issue_reporter.redactor.is_hassio",
+            "custom_components.ha_sentinel.redactor.is_hassio",
             return_value=False,
         ),
         patch(
-            "custom_components.issue_reporter.coordinator.is_hassio",
+            "custom_components.ha_sentinel.coordinator.is_hassio",
             return_value=False,
         ),
         patch(
-            "custom_components.issue_reporter.log_monitor.async_fetch_core_logs",
+            "custom_components.ha_sentinel.log_monitor.async_fetch_core_logs",
             return_value=[],
         ),
         patch(
-            "custom_components.issue_reporter.auth.async_validate_pat",
+            "custom_components.ha_sentinel.auth.async_validate_pat",
             return_value={"login": "FaserF", "scopes": ["public_repo"]},
         ),
         patch(
-            "custom_components.issue_reporter.github_client.GitHubClient.async_get_repo_info",
+            "custom_components.ha_sentinel.github_client.GitHubClient.async_get_repo_info",
             return_value={"has_issues": True, "archived": False},
         ),
     ):
@@ -177,10 +177,10 @@ async def test_notification_mode_per_draft_interactive_approve_and_dismiss(
 
     with (
         patch(
-            "custom_components.issue_reporter.notifications.persistent_notification.async_create"
+            "custom_components.ha_sentinel.notifications.persistent_notification.async_create"
         ) as create_mock,
         patch(
-            "custom_components.issue_reporter.notifications.persistent_notification.async_dismiss"
+            "custom_components.ha_sentinel.notifications.persistent_notification.async_dismiss"
         ) as dismiss_mock,
     ):
         assert (
@@ -336,7 +336,7 @@ async def test_sync_draft_alerts_switches_between_repair_and_notification(
     assert reg.async_get_issue(DOMAIN, f"draft_{did}") is not None
 
     with patch(
-        "custom_components.issue_reporter.notifications.persistent_notification.async_create"
+        "custom_components.ha_sentinel.notifications.persistent_notification.async_create"
     ) as create_mock:
         coord.config[CONF_DRAFT_NOTIFICATION_MODE] = DRAFT_ALERT_NOTIFICATION
         await coord._async_sync_draft_alerts()
@@ -347,7 +347,7 @@ async def test_sync_draft_alerts_switches_between_repair_and_notification(
         )
 
     with patch(
-        "custom_components.issue_reporter.notifications.persistent_notification.async_dismiss"
+        "custom_components.ha_sentinel.notifications.persistent_notification.async_dismiss"
     ) as dismiss_mock:
         coord.config[CONF_DRAFT_NOTIFICATION_MODE] = DRAFT_ALERT_REPAIR
         await coord._async_sync_draft_alerts()

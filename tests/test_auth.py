@@ -8,7 +8,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from custom_components.issue_reporter.auth import (
+from custom_components.ha_sentinel.auth import (
     AUTH_DEVICE_FLOW,
     AUTH_GITHUB_APP,
     AUTH_NONE,
@@ -20,7 +20,7 @@ from custom_components.issue_reporter.auth import (
     async_validate_github_app,
     async_validate_pat,
 )
-from custom_components.issue_reporter.const import (
+from custom_components.ha_sentinel.const import (
     CONF_APP_ID,
     CONF_AUTH_METHOD,
     CONF_FALLBACK_AUTH_METHOD,

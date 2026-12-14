@@ -5,7 +5,7 @@
 type: ha-integration
 
 ha_integration:
-  domain: issue_reporter
+  domain: ha_sentinel
   categories:
     - computers_network.cloud_developer_tools
     - computers_network.monitoring

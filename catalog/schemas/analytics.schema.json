@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/FaserF/ha-sentinel/main/catalog/schemas/analytics.schema.json",
+  "title": "HA Sentinel Official Analytics Catalog",
+  "type": "object",
+  "required": ["schema_version", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["repository", "domain", "name", "owner", "visibility", "default_metrics", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+          "domain": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "name": { "type": "string", "minLength": 1 },
+          "owner": { "type": "string", "minLength": 1 },
+          "visibility": { "type": "string", "enum": ["public", "private"] },
+          "default_metrics": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["main_entities_count", "analytics_opt_in", "auto_issue_opt_in"]
+            },
+            "uniqueItems": true
+          },
+          "custom_metrics_supported": { "type": "boolean" },
+          "discovery_pr_url": { "type": ["string", "null"] },
+          "discussion_number": { "type": ["integer", "null"] },
+          "status": { "type": "string", "enum": ["active", "deprecated", "superseded"] },
+          "added_at": { "type": "string" },
+          "updated_at": { "type": "string" }
+        }
+      }
+    }
+  }
+}

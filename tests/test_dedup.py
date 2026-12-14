@@ -6,18 +6,18 @@ import logging
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 
-from custom_components.issue_reporter.const import (
+from custom_components.ha_sentinel.const import (
     CONF_COMMENT_ON_NEWER_VERSION,
     CONF_OWNER_FILTER_MODE,
     FINGERPRINT_PREFIX,
     OWNER_FILTER_SELF,
 )
-from custom_components.issue_reporter.dedup import (
+from custom_components.ha_sentinel.dedup import (
     async_check_github_duplicate,
     compute_fingerprint,
     is_target_outdated,
 )
-from custom_components.issue_reporter.models import LogEvent, TargetInfo
+from custom_components.ha_sentinel.models import LogEvent, TargetInfo
 
 
 def _target(version: str = "1.2.0", channel: str = "stable", **kwargs) -> TargetInfo:

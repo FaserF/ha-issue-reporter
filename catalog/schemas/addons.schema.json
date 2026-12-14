@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/FaserF/ha-sentinel/main/catalog/schemas/addons.schema.json",
+  "title": "HA Sentinel Official Add-ons Catalog",
+  "type": "object",
+  "required": ["schema_version", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["repository", "slug", "name", "owner", "visibility", "features", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+          "slug": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "owner": { "type": "string", "minLength": 1 },
+          "visibility": { "type": "string", "enum": ["public", "private"] },
+          "is_monorepo": { "type": "boolean" },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["automated_error_reporting", "diagnostic_reporting", "issue_notifications"]
+            },
+            "uniqueItems": true
+          },
+          "status": { "type": "string", "enum": ["active", "deprecated", "superseded"] },
+          "superseded_by": { "type": ["string", "null"] },
+          "added_at": { "type": "string" },
+          "updated_at": { "type": "string" }
+        }
+      }
+    }
+  }
+}

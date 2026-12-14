@@ -13,12 +13,12 @@ install:
 	pip install -r requirements_test.txt
 
 test:
-	pytest tests/ -v --cov=custom_components.issue_reporter --cov-report=term-missing
+	pytest tests/ -v --cov=custom_components.ha_sentinel --cov-report=term-missing
 
 lint:
 	ruff check .
 	ruff format --check .
-	mypy custom_components/issue_reporter
+	mypy custom_components/ha_sentinel
 	python3 script/check_quality_scale.py
 
 format:

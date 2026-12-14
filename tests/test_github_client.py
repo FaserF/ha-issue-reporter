@@ -5,13 +5,13 @@ from __future__ import annotations
 import base64
 from typing import Any
 
-from custom_components.issue_reporter.auth import AUTH_PAT, GitHubAuthManager
-from custom_components.issue_reporter.const import (
+from custom_components.ha_sentinel.auth import AUTH_PAT, GitHubAuthManager
+from custom_components.ha_sentinel.const import (
     CONF_AUTH_METHOD,
     CONF_GITHUB_TOKEN,
     CONF_GITHUB_USER,
 )
-from custom_components.issue_reporter.github_client import GitHubClient
+from custom_components.ha_sentinel.github_client import GitHubClient
 
 
 class _ClientMockResp:
@@ -167,7 +167,7 @@ async def test_github_client_etag_304_and_proactive_rate_limit() -> None:
 
     import pytest
 
-    from custom_components.issue_reporter.github_types import GitHubRateLimitError
+    from custom_components.ha_sentinel.github_types import GitHubRateLimitError
 
     session = _MockClientSession(
         [

@@ -1,0 +1,27 @@
+{
+  "domain": "ha_sentinel",
+  "name": "HA Sentinel",
+  "after_dependencies": [
+    "frontend",
+    "hassio"
+  ],
+  "categories": [
+    "computers_network.cloud_developer_tools",
+    "computers_network.monitoring"
+  ],
+  "codeowners": [
+    "@FaserF"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http",
+    "repairs"
+  ],
+  "documentation": "https://github.com/FaserF/ha-sentinel",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/FaserF/ha-sentinel/issues",
+  "quality_scale": "platinum",
+  "requirements": [],
+  "version": "1.0.0"
+}

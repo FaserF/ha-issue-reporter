@@ -6,14 +6,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.issue_reporter.const import (
+from custom_components.ha_sentinel.const import (
     CONF_OWNER_FILTER_MODE,
     CONF_TARGET_OVERRIDES,
     OWNER_FILTER_SELF,
     TARGET_INTEGRATION,
 )
-from custom_components.issue_reporter.discovery import async_resolve_renamed_repos
-from custom_components.issue_reporter.models import TargetInfo
+from custom_components.ha_sentinel.discovery import async_resolve_renamed_repos
+from custom_components.ha_sentinel.models import TargetInfo
 
 
 @pytest.mark.asyncio
@@ -64,9 +64,9 @@ async def test_resolve_renamed_repo_updates_target_to_canonical_url() -> None:
 @pytest.mark.asyncio
 async def test_persist_renamed_overrides_updates_stored_repo_override() -> None:
     """Stored repo_override pointing to FaserF/ha-fints is persisted to FaserF/ha-finance-hub."""
-    from custom_components.issue_reporter.coordinator import IssueReporterCoordinator
+    from custom_components.ha_sentinel.coordinator import HaSentinelCoordinator
 
-    coord = object.__new__(IssueReporterCoordinator)
+    coord = object.__new__(HaSentinelCoordinator)
     coord.config = {
         CONF_TARGET_OVERRIDES: {
             "integration:finance_hub": {"repo_override": "FaserF/ha-fints"}

@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from homeassistant.const import __version__ as HA_VERSION
 
-from custom_components.issue_reporter.models import LogEvent, TargetInfo
-from custom_components.issue_reporter.template_engine import IssueTemplateEngine
+from custom_components.ha_sentinel.models import LogEvent, TargetInfo
+from custom_components.ha_sentinel.template_engine import IssueTemplateEngine
 
 from .conftest import HA_OPENWRT_BUG_YML, HASSIO_ADDONS_BUG_YML, REPO_TEMPLATE_BUG_YML
 
@@ -49,7 +49,7 @@ async def test_render_repo_template_form(hass) -> None:
     )
 
     with patch(
-        "custom_components.issue_reporter.template_engine.async_get_system_info",
+        "custom_components.ha_sentinel.template_engine.async_get_system_info",
         return_value={"hassio": True, "installation_type": "Home Assistant OS"},
     ):
         rendered = await engine.async_render_issue(
@@ -71,7 +71,7 @@ async def test_render_repo_template_form(hass) -> None:
     assert "- [x] I am using a Beta or Pre-release version" in rendered.body
     assert "- [x] I have checked existing issues" in rendered.body
     assert "```shell\n[WARNING]" in rendered.body
-    assert "ha-issue-reporter:fingerprint=abcdef1234567890" in rendered.body
+    assert "ha-sentinel:fingerprint=abcdef1234567890" in rendered.body
 
 
 async def test_render_hassio_addons_monorepo_form(hass) -> None:
@@ -111,7 +111,7 @@ async def test_render_hassio_addons_monorepo_form(hass) -> None:
     )
 
     with patch(
-        "custom_components.issue_reporter.template_engine.async_get_system_info",
+        "custom_components.ha_sentinel.template_engine.async_get_system_info",
         return_value={"hassio": True, "installation_type": "Home Assistant OS"},
     ):
         rendered = await engine.async_render_issue(
@@ -181,7 +181,7 @@ async def test_render_openwrt_and_fallback_templates(hass) -> None:
     )
 
     with patch(
-        "custom_components.issue_reporter.template_engine.async_get_system_info",
+        "custom_components.ha_sentinel.template_engine.async_get_system_info",
         return_value={"hassio": False, "docker": True},
     ):
         r1 = await engine.async_render_issue(
@@ -387,7 +387,7 @@ body:
     )
 
     with patch(
-        "custom_components.issue_reporter.template_engine.async_get_system_info",
+        "custom_components.ha_sentinel.template_engine.async_get_system_info",
         return_value={"hassio": True, "installation_type": "Home Assistant OS"},
     ):
         r_val = await engine.async_render_issue(

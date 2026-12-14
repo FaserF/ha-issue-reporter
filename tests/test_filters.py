@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import logging
 
-from custom_components.issue_reporter.const import (
+from custom_components.ha_sentinel.const import (
     CONF_CUSTOM_IGNORE_PATTERNS,
     CONF_IGNORE_AUTH_ERRORS,
     CONF_IGNORE_NETWORK_ERRORS,
     CONF_TARGET_OVERRIDES,
 )
-from custom_components.issue_reporter.filters import ErrorFilter
-from custom_components.issue_reporter.models import LogEvent
+from custom_components.ha_sentinel.filters import ErrorFilter
+from custom_components.ha_sentinel.models import LogEvent
 
 
 def _event(target_key: str, msg: str, exc: str = "") -> LogEvent:

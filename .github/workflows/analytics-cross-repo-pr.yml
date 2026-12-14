@@ -1,0 +1,158 @@
+name: Analytics Cross-Repo Discovery PR
+
+on:
+  pull_request:
+    types: [opened, labeled, reopened]
+    paths:
+      - "catalog/analytics.json"
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "ha-sentinel analytics catalog PR number"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  open-target-pr:
+    name: Open Discovery & Analytics PR in Target Repo
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.pull_request.labels.*.name, 'catalog:analytics')
+    steps:
+      - name: Generate Bot Token (ha-sentinel)
+        id: sentinel-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
+      - name: Checkout HA Sentinel
+        uses: actions/checkout@v7
+        with:
+          token: ${{ steps.sentinel-token.outputs.token }}
+
+      - name: Resolve Target Repository from Catalog PR
+        id: meta
+        env:
+          GH_TOKEN: ${{ steps.sentinel-token.outputs.token }}
+        run: |
+          PR_NUM="${{ github.event.pull_request.number || inputs.pr_number }}"
+          PR_BODY=$(gh pr view "$PR_NUM" --json body --jq '.body')
+          if echo "$PR_BODY" | grep -q 'ha-sentinel:target-pr='; then
+            echo "already_opened=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          META_LINE=$(echo "$PR_BODY" | grep -oE 'ha-sentinel:catalog-meta [^ ]+.*' | head -n 1 || true)
+          REPO=$(echo "$META_LINE" | grep -oE 'repo=[^ ]+' | cut -d= -f2 || true)
+          if [ -z "$REPO" ]; then
+            echo "already_opened=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          TARGET_OWNER=$(echo "$REPO" | cut -d/ -f1)
+          TARGET_REPO=$(echo "$REPO" | cut -d/ -f2)
+          echo "already_opened=false" >> "$GITHUB_OUTPUT"
+          echo "pr_number=${PR_NUM}" >> "$GITHUB_OUTPUT"
+          echo "target_full=${REPO}" >> "$GITHUB_OUTPUT"
+          echo "target_owner=${TARGET_OWNER}" >> "$GITHUB_OUTPUT"
+          echo "target_repo=${TARGET_REPO}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate Target Repo Bot Token
+        id: target-token
+        if: steps.meta.outputs.already_opened != 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: ${{ steps.meta.outputs.target_owner }}
+          repositories: ${{ steps.meta.outputs.target_repo }}
+
+      - name: Set up Python
+        if: steps.meta.outputs.already_opened != 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install Ruff for Target Code Check
+        if: steps.meta.outputs.already_opened != 'true'
+        run: pip install --no-cache-dir ruff
+
+      - name: Clone Target Repo, Inject Universal Discovery & Open Non-Auto-Merged PR
+        id: create-pr
+        if: steps.meta.outputs.already_opened != 'true'
+        env:
+          TARGET_TOKEN: ${{ steps.target-token.outputs.token }}
+          SENTINEL_TOKEN: ${{ steps.sentinel-token.outputs.token }}
+        run: |
+          TARGET_FULL="${{ steps.meta.outputs.target_full }}"
+          PR_NUM="${{ steps.meta.outputs.pr_number }}"
+          BRANCH="feat/ha-sentinel-discovery"
+
+          git clone "https://x-access-token:${TARGET_TOKEN}@github.com/${TARGET_FULL}.git" /tmp/target-repo
+          DEFAULT_BRANCH=$(git -C /tmp/target-repo rev-parse --abbrev-ref HEAD)
+
+          python3 script/render_discovery_pr.py --repo-dir /tmp/target-repo > /tmp/inject_result.json
+          cat /tmp/inject_result.json
+
+          # Format & verify modified Python files cleanly with ruff
+          cd /tmp/target-repo
+          ruff check --fix custom_components/ || true
+          ruff format custom_components/ || true
+          python3 -m py_compile $(find custom_components -name '*.py')
+
+          git config user.name "faserf-hermes-agent[bot]"
+          git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add custom_components/
+          if git diff --cached --quiet; then
+            echo "Discovery hook already exists in ${TARGET_FULL}"
+          else
+            git commit -m "feat(sentinel): add optional HA Sentinel discovery and anonymous analytics hook"
+            git push --force-with-lease origin "$BRANCH"
+          fi
+
+          export GH_TOKEN="$TARGET_TOKEN"
+          EXISTING_URL=$(gh pr list -R "$TARGET_FULL" --head "$BRANCH" --state open --json url,number --jq '.[0] | "\(.number)|\(.url)"' || true)
+          if [ -n "$EXISTING_URL" ] && [ "$EXISTING_URL" != "|" ]; then
+            TARGET_PR_NUM=$(echo "$EXISTING_URL" | cut -d'|' -f1)
+            TARGET_PR_URL=$(echo "$EXISTING_URL" | cut -d'|' -f2)
+          else
+            BODY=$(cat <<EOF
+          Thank you for onboarding **${TARGET_FULL}** to **HA Sentinel**!
+
+          ### What This PR Adds
+          - A lightweight, self-contained **HA 2026.12+ `SOURCE_INTEGRATION_DISCOVERY` helper** (\`ha_sentinel_discovery.py\`) with **zero runtime dependency** on HA Sentinel (100% safe no-op if HA Sentinel is not installed).
+          - A minimal, strictly anonymous analytics counter hook (\`configured_entries\`, zero PII/secrets).
+          - A single non-blocking background task call inside \`async_setup_entry\`.
+
+          ### Next Steps
+          1. Review the changes below (auto-merge is intentionally **disabled** on this PR).
+          2. Merge this PR to automatically unlock official inclusion in \`FaserF/ha-sentinel#${PR_NUM}\`.
+          3. Alternatively, check the box below to unlock immediate inclusion before merging:
+
+          - [ ] Force immediate official inclusion in HA Sentinel
+
+          ---
+          *Opened automatically by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent) for [FaserF/ha-sentinel#${PR_NUM}](https://github.com/${{ github.repository }}/pull/${PR_NUM}).*
+          EOF
+            )
+            TARGET_PR_URL=$(gh pr create \
+              -R "$TARGET_FULL" \
+              --title "feat: add optional HA Sentinel discovery & analytics hook" \
+              --body "$BODY" \
+              --base "$DEFAULT_BRANCH" \
+              --head "$BRANCH")
+            TARGET_PR_NUM=$(echo "$TARGET_PR_URL" | grep -oE '[0-9]+$')
+          fi
+
+          # Record linked target PR on the ha-sentinel catalog PR for the Merge Gate
+          export GH_TOKEN="$SENTINEL_TOKEN"
+          CUR_BODY=$(gh pr view "$PR_NUM" -R "${{ github.repository }}" --json body --jq '.body')
+          NEW_BODY="${CUR_BODY}"$'\n\n'"### Linked Target Repository PR"$'\n'"- ${TARGET_PR_URL} (auto-merge **OFF**)"$'\n'"<!-- ha-sentinel:target-pr=${TARGET_FULL}#${TARGET_PR_NUM} -->"
+          gh pr edit "$PR_NUM" -R "${{ github.repository }}" --body "$NEW_BODY"
+          gh pr comment "$PR_NUM" -R "${{ github.repository }}" --body "🔗 Opened non-auto-merged discovery & analytics PR in target repository: ${TARGET_PR_URL}. This catalog PR will remain held until that PR is merged or its override checkbox is checked."

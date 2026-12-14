@@ -1,0 +1,136 @@
+name: Analytics Cross-Repo Merge Gate
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Optional specific ha-sentinel catalog PR number to evaluate"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: analytics-merge-gate
+  cancel-in-progress: false
+
+jobs:
+  evaluate-gate:
+    name: Evaluate Cross-Repo Merge Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate Bot Token (ha-sentinel)
+        id: sentinel-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
+      - name: Evaluate Open Analytics Catalog PRs
+        uses: actions/github-script@v9
+        with:
+          github-token: ${{ steps.sentinel-token.outputs.token }}
+          script: |
+            const specificPr = "${{ inputs.pr_number || '' }}".trim();
+            const openPrs = [];
+            if (specificPr) {
+              const { data } = await github.rest.pulls.get({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: Number(specificPr),
+              });
+              if (data.state === "open") openPrs.push(data);
+            } else {
+              const { data } = await github.rest.pulls.list({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                state: "open",
+                per_page: 100,
+              });
+              for (const pr of data) {
+                const labels = (pr.labels || []).map((l) => l.name);
+                if (labels.includes("catalog:analytics")) openPrs.push(pr);
+              }
+            }
+
+            for (const pr of openPrs) {
+              const body = pr.body || "";
+              const m = body.match(/ha-sentinel:target-pr=([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)/);
+              if (!m) {
+                console.log(`PR #${pr.number}: no linked target PR marker yet, holding.`);
+                continue;
+              }
+              const [, tOwner, tRepo, tNumStr] = m;
+              const tNum = Number(tNumStr);
+              const labels = (pr.labels || []).map((l) => l.name);
+              const validated = labels.includes("catalog:validated");
+
+              let targetPr;
+              try {
+                const resp = await github.rest.pulls.get({
+                  owner: tOwner,
+                  repo: tRepo,
+                  pull_number: tNum,
+                });
+                targetPr = resp.data;
+              } catch (err) {
+                console.log(`PR #${pr.number}: could not inspect ${tOwner}/${tRepo}#${tNum}: ${err.message}`);
+                continue;
+              }
+
+              const targetBody = targetPr.body || "";
+              const forceChecked = /- \[[xX]\]\s*Force immediate official inclusion in HA Sentinel/i.test(targetBody);
+              const targetMerged = Boolean(targetPr.merged);
+              const targetClosedUnmerged = targetPr.state === "closed" && !targetMerged;
+
+              if (targetClosedUnmerged) {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: pr.number,
+                  body: `Closing this analytics catalog PR because the linked target repository PR (${tOwner}/${tRepo}#${tNum}) was closed without merging.`,
+                });
+                await github.rest.pulls.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: pr.number,
+                  state: "closed",
+                });
+                continue;
+              }
+
+              if ((targetMerged || forceChecked) && validated) {
+                const reason = targetMerged
+                  ? `linked target PR ${tOwner}/${tRepo}#${tNum} was merged`
+                  : `override checkbox was ticked on ${tOwner}/${tRepo}#${tNum}`;
+                try {
+                  await github.rest.pulls.updateBranch({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    pull_number: pr.number,
+                  }).catch(() => null);
+                  await github.rest.issues.createComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: pr.number,
+                    body: `✅ **Merge Gate Satisfied:** Merging catalog PR because ${reason}.`,
+                  });
+                  await github.rest.pulls.merge({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    pull_number: pr.number,
+                    merge_method: "squash",
+                  });
+                } catch (err) {
+                  console.log(`Merge failed for PR #${pr.number}: ${err.message}`);
+                }
+              } else {
+                console.log(`PR #${pr.number}: holding (merged=${targetMerged}, forceChecked=${forceChecked}, validated=${validated}).`);
+              }
+            }

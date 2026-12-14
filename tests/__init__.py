@@ -1,1 +1,1 @@
-"""Tests for Issue Reporter."""
+"""Tests for HA Sentinel."""

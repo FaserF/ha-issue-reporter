@@ -2,8 +2,8 @@ import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { HassLike } from "../../shared/types";
 
-@customElement("issue-reporter-summary-card")
-export class IssueReporterSummaryCard extends LitElement {
+@customElement("ha-sentinel-summary-card")
+export class HaSentinelSummaryCard extends LitElement {
   @property({ attribute: false }) public hass?: HassLike;
   @state() private _config: Record<string, unknown> = {};
 
@@ -32,19 +32,19 @@ export class IssueReporterSummaryCard extends LitElement {
   }
 
   private async _scan(): Promise<void> {
-    await this.hass?.callWS({ type: "issue_reporter/scan_now" });
+    await this.hass?.callWS({ type: "ha_sentinel/scan_now" });
   }
 
   protected render() {
     const pending = this._findEntity("_pending_drafts");
     const submitted = this._findEntity("_issues_submitted");
     const suppressed = this._findEntity("_suppressed_events");
-    const title = (this._config.title as string) || "Issue Reporter";
+    const title = (this._config.title as string) || "HA Sentinel";
     return html`
       <ha-card>
         <div class="row">
           <span class="title">${title}</span>
-          <a href="/issue-reporter">Open Triage</a>
+          <a href="/ha-sentinel">Open Triage</a>
         </div>
         <div class="metrics">
           <div class="metric"><div class="val">${pending}</div><div class="lbl">Pending</div></div>
@@ -59,8 +59,8 @@ export class IssueReporterSummaryCard extends LitElement {
   }
 }
 
-@customElement("issue-reporter-badge")
-export class IssueReporterBadge extends LitElement {
+@customElement("ha-sentinel-badge")
+export class HaSentinelBadge extends LitElement {
   @property({ attribute: false }) public hass?: HassLike;
 
   static styles = css`
@@ -72,15 +72,15 @@ export class IssueReporterBadge extends LitElement {
     const key = Object.keys(states).find((id) => id.startsWith("sensor.") && id.endsWith("_pending_drafts"));
     const count = key ? Number(states[key]?.state) : 0;
     if (!Number.isFinite(count) || count <= 0) return html``;
-    return html`<a href="/issue-reporter">${count} Issue Draft${count === 1 ? "" : "s"}</a>`;
+    return html`<a href="/ha-sentinel">${count} Issue Draft${count === 1 ? "" : "s"}</a>`;
   }
 }
 
 if (typeof window !== "undefined") {
   (window as unknown as { customCards?: unknown[] }).customCards ??= [];
   (window as unknown as { customCards: unknown[] }).customCards.push({
-  type: "issue-reporter-summary-card",
-  name: "Issue Reporter Summary",
-    description: "Compact triage summary and one-click scan for Issue Reporter"
+  type: "ha-sentinel-summary-card",
+  name: "HA Sentinel Summary",
+    description: "Compact triage summary and one-click scan for HA Sentinel"
   });
 }

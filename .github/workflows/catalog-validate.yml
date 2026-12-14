@@ -1,0 +1,181 @@
+name: Catalog Validate & Auto-Merge
+
+on:
+  pull_request:
+    paths:
+      - "catalog/**"
+      - "SUPPORTED_INTEGRATIONS.md"
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull request number to validate"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: catalog-validate-merge
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate Catalog PR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate Bot Token (faserf-hermes-agent)
+        id: bot-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
+      - name: Checkout PR
+        uses: actions/checkout@v7
+        with:
+          token: ${{ steps.bot-token.outputs.token }}
+          ref: ${{ github.event.pull_request.head.ref || '' }}
+          fetch-depth: 0
+
+      - name: Checkout Specific PR on Dispatch
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ steps.bot-token.outputs.token }}
+        run: gh pr checkout "${{ inputs.pr_number }}"
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install Validation Dependencies
+        run: pip install --no-cache-dir jsonschema pyyaml packaging
+
+      - name: Extract PR Metadata & Validate Target Repo
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ steps.bot-token.outputs.token }}
+        run: |
+          set +e
+          PR_NUM="${{ github.event.pull_request.number || inputs.pr_number }}"
+          echo "pr_number=${PR_NUM}" >> "$GITHUB_OUTPUT"
+
+          PR_JSON=$(gh pr view "$PR_NUM" --json body,labels,headRefName,title)
+          PR_BODY=$(echo "$PR_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin).get('body',''))")
+          IS_ANALYTICS=$(echo "$PR_JSON" | python3 -c "import json,sys; d=json.load(sys.stdin); lbls=[l['name'] for l in d.get('labels',[])]; print('true' if 'catalog:analytics' in lbls or 'action=analytics' in d.get('body','') else 'false')")
+          echo "is_analytics=${IS_ANALYTICS}" >> "$GITHUB_OUTPUT"
+
+          # 1. JSON Schema + SUPPORTED_INTEGRATIONS.md + fallback sync check
+          python3 script/generate_supported_docs.py --check > /tmp/schema_out.txt 2>&1
+          SCHEMA_RC=$?
+          cat /tmp/schema_out.txt
+
+          # 2. Extract changed/added repository entries from metadata comment
+          META_LINE=$(echo "$PR_BODY" | grep -oE 'ha-sentinel:catalog-meta [^ ]+.*' | head -n 1 || true)
+          ACTION=$(echo "$META_LINE" | grep -oE 'action=[^ ]+' | cut -d= -f2 || true)
+          TYPE=$(echo "$META_LINE" | grep -oE 'type=[^ ]+' | cut -d= -f2 || true)
+          REPO=$(echo "$META_LINE" | grep -oE 'repo=[^ ]+' | cut -d= -f2 || true)
+          DOMAIN=$(echo "$META_LINE" | grep -oE 'domain=[^ ]+' | cut -d= -f2 || true)
+          VISIBILITY=$(echo "$META_LINE" | grep -oE 'visibility=[^ ]+' | cut -d= -f2 || echo "public")
+
+          echo "action=${ACTION}" >> "$GITHUB_OUTPUT"
+          echo "repo=${REPO}" >> "$GITHUB_OUTPUT"
+
+          REPO_RC=0
+          echo "{}" > /tmp/repo_validation.json
+          if [ -n "$REPO" ] && [ "$ACTION" != "remove" ]; then
+            KIND="integration"
+            if [ "$TYPE" = "addon" ]; then
+              KIND="addon"
+            fi
+            python3 script/validate_catalog_repo.py \
+              --kind "$KIND" \
+              --repo "$REPO" \
+              --domain "$DOMAIN" \
+              --visibility "$VISIBILITY" > /tmp/repo_validation.json 2>&1
+            REPO_RC=$?
+            cat /tmp/repo_validation.json
+          fi
+
+          if [ "$SCHEMA_RC" -eq 0 ] && [ "$REPO_RC" -eq 0 ]; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+          fi
+          set -e
+
+      - name: Escalate Failure to Oracle VM Hermes Agent
+        if: steps.check.outputs.passed != 'true'
+        uses: actions/github-script@v9
+        with:
+          github-token: ${{ steps.bot-token.outputs.token }}
+          script: |
+            const fs = require("fs");
+            const prNum = Number("${{ steps.check.outputs.pr_number }}");
+            const schemaOut = fs.existsSync("/tmp/schema_out.txt") ? fs.readFileSync("/tmp/schema_out.txt", "utf8") : "";
+            const repoOut = fs.existsSync("/tmp/repo_validation.json") ? fs.readFileSync("/tmp/repo_validation.json", "utf8") : "";
+
+            try {
+              await github.rest.issues.createLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: "ha-sentinel:escalation",
+                color: "D93F0B",
+                description: "Validation failed — escalated to Oracle VM Hermes Agent",
+              });
+            } catch (e) {}
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNum,
+              body: [
+                "> [!CAUTION]",
+                "> **HA Sentinel Catalog Validation Failed — Auto-Merge Blocked**",
+                "",
+                "Escalating to **Hermes Agent** via label `ha-sentinel:escalation`.",
+                "",
+                "#### Schema / Docs Check",
+                "```text",
+                schemaOut.slice(0, 1500),
+                "```",
+                "#### Target Repo Compatibility & Redaction Simulation",
+                "```json",
+                repoOut.slice(0, 2500),
+                "```",
+              ].join("\n"),
+            });
+
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNum,
+              labels: ["ha-sentinel:escalation"],
+            });
+
+            core.setFailed("Catalog validation failed and was escalated to Hermes Agent.");
+
+      - name: Auto-Merge Green Non-Analytics Catalog PR
+        if: steps.check.outputs.passed == 'true' && steps.check.outputs.is_analytics != 'true'
+        env:
+          GH_TOKEN: ${{ steps.bot-token.outputs.token }}
+        run: |
+          PR_NUM="${{ steps.check.outputs.pr_number }}"
+          # Ensure branch is cleanly rebased/updated against latest main if concurrent catalog PRs merged
+          gh api -X PUT "repos/${{ github.repository }}/pulls/${PR_NUM}/update-branch" 2>/dev/null || true
+          sleep 3
+          gh pr comment "$PR_NUM" --body "✅ **HA Sentinel Catalog Validation Passed** (manifest/add-on checks, HA 2026.12 compliance, simulated error capture, and 4-layer redaction verified). Auto-merging now."
+          gh pr merge "$PR_NUM" --squash --delete-branch
+
+      - name: Hold Analytics Catalog PR for Cross-Repo Merge Gate
+        if: steps.check.outputs.passed == 'true' && steps.check.outputs.is_analytics == 'true'
+        env:
+          GH_TOKEN: ${{ steps.bot-token.outputs.token }}
+        run: |
+          PR_NUM="${{ steps.check.outputs.pr_number }}"
+          gh label create "catalog:validated" --color "0E8A16" --description "Passed catalog validation" 2>/dev/null || true
+          gh pr edit "$PR_NUM" --add-label "catalog:validated"
+          gh pr comment "$PR_NUM" --body "✅ **Catalog Validation Passed.** Holding merge per **Cross-Repo Analytics Merge Gate** until the linked discovery/analytics PR in the target repository is merged or its override checkbox is checked."

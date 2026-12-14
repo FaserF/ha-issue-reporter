@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, patch
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.issue_reporter.const import (
+from custom_components.ha_sentinel.const import (
     AUTH_PAT,
     CONF_AUTH_METHOD,
     CONF_CUSTOM_REDACTIONS,
@@ -25,12 +25,12 @@ from custom_components.issue_reporter.const import (
     SERVICE_SCAN_NOW,
     SERVICE_TEST_REDACTION,
 )
-from custom_components.issue_reporter.diagnostics import (
+from custom_components.ha_sentinel.diagnostics import (
     async_get_config_entry_diagnostics,
 )
-from custom_components.issue_reporter.models import LogEvent
-from custom_components.issue_reporter.repairs import async_create_fix_flow
-from custom_components.issue_reporter.system_health import async_system_health_info
+from custom_components.ha_sentinel.models import LogEvent
+from custom_components.ha_sentinel.repairs import async_create_fix_flow
+from custom_components.ha_sentinel.system_health import async_system_health_info
 
 from .conftest import REPO_TEMPLATE_BUG_YML
 
@@ -45,7 +45,7 @@ async def _setup_integration(
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=DOMAIN,
-        title="Issue Reporter (FaserF)",
+        title="HA Sentinel (FaserF)",
         data={
             CONF_AUTH_METHOD: AUTH_PAT,
             CONF_GITHUB_TOKEN: "ghp_super_secret_token_value",
@@ -61,42 +61,38 @@ async def _setup_integration(
 
     with (
         patch(
-            "custom_components.issue_reporter.auth.async_validate_pat",
+            "custom_components.ha_sentinel.auth.async_validate_pat",
             return_value={"login": "FaserF", "scopes": ["public_repo"]},
         ),
         patch(
-            "custom_components.issue_reporter.discovery.async_get_custom_components",
+            "custom_components.ha_sentinel.discovery.async_get_custom_components",
             return_value=mock_custom_components,
         ),
+        patch("custom_components.ha_sentinel.discovery.is_hassio", return_value=True),
         patch(
-            "custom_components.issue_reporter.discovery.is_hassio", return_value=True
-        ),
-        patch(
-            "custom_components.issue_reporter.discovery.get_supervisor_client",
+            "custom_components.ha_sentinel.discovery.get_supervisor_client",
             return_value=mock_supervisor_client,
         ),
-        patch("custom_components.issue_reporter.redactor.is_hassio", return_value=True),
+        patch("custom_components.ha_sentinel.redactor.is_hassio", return_value=True),
         patch(
-            "custom_components.issue_reporter.redactor.get_supervisor_client",
+            "custom_components.ha_sentinel.redactor.get_supervisor_client",
             return_value=mock_supervisor_client,
         ),
+        patch("custom_components.ha_sentinel.coordinator.is_hassio", return_value=True),
         patch(
-            "custom_components.issue_reporter.coordinator.is_hassio", return_value=True
-        ),
-        patch(
-            "custom_components.issue_reporter.coordinator.get_supervisor_client",
+            "custom_components.ha_sentinel.coordinator.get_supervisor_client",
             return_value=mock_supervisor_client,
         ),
         patch(
-            "custom_components.issue_reporter.log_monitor.async_fetch_core_logs",
+            "custom_components.ha_sentinel.log_monitor.async_fetch_core_logs",
             return_value=[],
         ),
         patch(
-            "custom_components.issue_reporter.log_monitor.async_poll_addon_logs",
+            "custom_components.ha_sentinel.log_monitor.async_poll_addon_logs",
             return_value=[],
         ),
         patch(
-            "custom_components.issue_reporter.github_client.GitHubClient.async_get_repo_info",
+            "custom_components.ha_sentinel.github_client.GitHubClient.async_get_repo_info",
             return_value={"has_issues": True, "archived": False},
         ),
     ):
@@ -117,16 +113,16 @@ async def test_full_pipeline_sensors_services_diagnostics_and_health(
     )
     coord = entry.runtime_data
 
-    # Check minimal 6 sensors (no per-target clutter!)
+    # Check minimal sensors (7 enabled + 1 disabled_by_default github_api_remaining)
     sensor_states = [
         s.entity_id
         for s in hass.states.async_all("sensor")
-        if "issue_reporter" in s.entity_id
+        if "ha_sentinel" in s.entity_id
     ]
-    assert len(sensor_states) == 5  # 6th (github_api_remaining) is disabled_by_default!
-    monitored = hass.states.get("sensor.issue_reporter_monitored_targets")
+    assert len(sensor_states) == 7
+    monitored = hass.states.get("sensor.ha_sentinel_monitored_targets")
     assert monitored is not None
-    # FaserF integrations (issue_reporter, openwrt, aegisbot) + FaserF add-ons (entramirror, dbf) = 5
+    # FaserF integrations (ha_sentinel, openwrt, aegisbot) + FaserF add-ons (entramirror, dbf) = 5
     assert int(monitored.state) == 5
 
     # 1. Test redaction service
@@ -249,11 +245,9 @@ async def test_full_pipeline_sensors_services_diagnostics_and_health(
 
     # 7. Clean unload detaches log handler
     with (
+        patch("custom_components.ha_sentinel.discovery.is_hassio", return_value=False),
         patch(
-            "custom_components.issue_reporter.discovery.is_hassio", return_value=False
-        ),
-        patch(
-            "custom_components.issue_reporter.github_client.GitHubClient.async_get_repo_info",
+            "custom_components.ha_sentinel.github_client.GitHubClient.async_get_repo_info",
             return_value={"has_issues": True, "archived": False},
         ),
     ):

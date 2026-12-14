@@ -1,7 +1,7 @@
 [project]
-name = "ha-issue-reporter"
-version = "0.1.0"
-description = "Home Assistant helper integration that monitors custom integration & Supervisor add-on logs and creates deduplicated, privacy-sanitized GitHub issues."
+name = "ha-sentinel"
+version = "1.0.0"
+description = "HA Sentinel: Home Assistant guardian for automated deduplicated issue & diagnostic reporting, privacy-first redaction, opt-in GitHub analytics, and dynamic custom integration security analysis."
 authors = [
     {name = "FaserF"}
 ]

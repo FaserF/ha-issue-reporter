@@ -1,0 +1,42 @@
+name: "🗑️ Remove Support Request"
+description: "Autonomously remove your repository from the HA Sentinel official catalog (ownership-verified)."
+title: "[Support Remove]: "
+labels: ["catalog:remove"]
+body:
+  - type: dropdown
+    id: type
+    attributes:
+      label: Catalog Target
+      options:
+        - all
+        - integration
+        - addon
+        - analytics
+      default: 0
+    validations:
+      required: true
+
+  - type: input
+    id: repository
+    attributes:
+      label: GitHub Repository
+      description: Repository in `owner/repo` format to remove from the catalog.
+      placeholder: "owner/repo"
+    validations:
+      required: true
+
+  - type: textarea
+    id: reason
+    attributes:
+      label: Reason for Removal (Optional)
+      placeholder: "Repository archived or no longer maintained."
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Ownership Confirmation
+      options:
+        - label: "I am the repository owner (`issue author == repository owner`) and request autonomous removal from the HA Sentinel catalog."
+          required: true

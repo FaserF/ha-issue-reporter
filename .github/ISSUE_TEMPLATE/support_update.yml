@@ -1,0 +1,69 @@
+name: "🔄 Update Support Request"
+description: "Update a cataloged repository URL, domain name, or mark an integration/add-on as deprecated/superseded."
+title: "[Support Update]: "
+labels: ["catalog:update"]
+body:
+  - type: dropdown
+    id: type
+    attributes:
+      label: Component Type
+      options:
+        - integration
+        - addon
+        - analytics
+      default: 0
+    validations:
+      required: true
+
+  - type: input
+    id: repository
+    attributes:
+      label: Current Catalog Repository
+      description: Current `owner/repo` listed in the HA Sentinel catalog.
+      placeholder: "owner/repo"
+    validations:
+      required: true
+
+  - type: input
+    id: new_repository
+    attributes:
+      label: New Repository (Optional — for renames/transfers)
+      placeholder: "owner/new-repo"
+    validations:
+      required: false
+
+  - type: input
+    id: new_domain
+    attributes:
+      label: New Domain / Slug (Optional — for domain renames)
+      placeholder: "new_domain"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: status
+    attributes:
+      label: Status
+      options:
+        - active
+        - deprecated
+        - superseded
+      default: 0
+    validations:
+      required: true
+
+  - type: input
+    id: superseded_by
+    attributes:
+      label: Superseded By Repository (Optional)
+      placeholder: "owner/replacement-repo"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Ownership Confirmation
+      options:
+        - label: "I am the repository owner (`issue author == repository owner`) and confirm this catalog update."
+          required: true

@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for Issue Reporter tests."""
+"""Shared pytest fixtures for HA Sentinel tests."""
 
 from __future__ import annotations
 
@@ -208,12 +208,12 @@ def mock_custom_components() -> dict[str, SimpleNamespace]:
                 "documentation": "https://github.com/xZetsubou/hass-localtuya/",
             }
         ),
-        "issue_reporter": SimpleNamespace(
+        "ha_sentinel": SimpleNamespace(
             manifest={
-                "domain": "issue_reporter",
-                "name": "Issue Reporter",
+                "domain": "ha_sentinel",
+                "name": "HA Sentinel",
                 "version": "0.1.0",
-                "issue_tracker": "https://github.com/FaserF/ha-issue-reporter/issues",
+                "issue_tracker": "https://github.com/FaserF/ha-sentinel/issues",
             }
         ),
     }
@@ -295,7 +295,5 @@ def mock_supervisor_client() -> SimpleNamespace:
 @pytest.fixture
 def patch_hassio_unavailable():
     """Patch is_hassio to False when testing non-HAOS discovery."""
-    with patch(
-        "custom_components.issue_reporter.discovery.is_hassio", return_value=False
-    ):
+    with patch("custom_components.ha_sentinel.discovery.is_hassio", return_value=False):
         yield

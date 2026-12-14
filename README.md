@@ -1,44 +1,63 @@
-# Home Assistant Issue Reporter
+<p align="center">
+  <img src="docs/assets/banner.png" alt="HA Sentinel Banner" width="100%" />
+</p>
+
+# HA Sentinel
 
 <!-- ha-marketplace:exclude-start -->
-[![CI](https://github.com/FaserF/ha-issue-reporter/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/ha-issue-reporter/actions/workflows/ci.yml)
-[![Linter](https://github.com/FaserF/ha-issue-reporter/actions/workflows/linter.yml/badge.svg)](https://github.com/FaserF/ha-issue-reporter/actions/workflows/linter.yml)
-[![GitHub Release](https://img.shields.io/github/v/release/FaserF/ha-issue-reporter?style=flat-square)](https://github.com/FaserF/ha-issue-reporter/releases)
+[![CI](https://github.com/FaserF/ha-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/ha-sentinel/actions/workflows/ci.yml)
+[![Linter](https://github.com/FaserF/ha-sentinel/actions/workflows/linter.yml/badge.svg)](https://github.com/FaserF/ha-sentinel/actions/workflows/linter.yml)
+[![GitHub Release](https://img.shields.io/github/v/release/FaserF/ha-sentinel?style=flat-square)](https://github.com/FaserF/ha-sentinel/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 <!-- ha-marketplace:exclude-end -->
 
-A **Spook-inspired Home Assistant helper integration** that monitors custom integration logs and Supervisor add-on logs with minimal overhead, filters out local/transient errors, masks sensitive secrets & PII across 4 security layers, deduplicates across existing GitHub issues with version intelligence, and automatically fills target repositories' GitHub Issue Templates.
-
-> [!NOTE]
-> **Target Audience — Integration & Add-on Developers:**
-> Issue Reporter is primarily designed for **Home Assistant integration and add-on developers** to automatically monitor their own repositories, `-dev` / `#edge` builds, and test/staging instances. While end-users can use it in **Dry-Run** or **Approval** mode, automated issue submission should be restricted to repositories you maintain or actively test.
+**HA Sentinel** is a Home Assistant 2026.12+ guardian integration providing **automated deduplicated issue & diagnostic reporting**, **4-layer fail-closed privacy redaction**, **anonymous opt-in GitHub Discussions analytics**, and **100% dynamic custom integration security & compatibility analysis** (OSV.dev + GitHub Advisory Database + release freshness + HA hygiene).
 
 ---
 
-## Features
+## Key Capabilities
 
-- **Dual Low-Overhead Log Monitoring**
-  - **Custom Integrations:** Attaches an in-memory `logging.Handler` with an O(1) logger-name & level fast path (zero log-file tailing or disk polling). Also captures HA Core attribution warnings (e.g., `homeassistant.helpers.frame` deprecation notices).
-  - **Supervisor Add-ons (Separate Pipeline):** Incrementally polls Supervisor add-on logs (`/addons/{slug}/logs/latest`) and container `error` states, parsing ANSI text, structured JSON (`slog`/`zerolog`), and Pino numeric log levels (`level: 30` ignored vs `50` error) without false positives.
-- **Dynamic Discovery & Strict Separation**
-  - Discovers installed custom integrations from `manifest.json` (`issue_tracker` -> `documentation`) and Supervisor add-ons strictly from their Supervisor add-on repository (falling back to add-on `url` only when the store repository has GitHub issues disabled or is local).
-  - **Owner Allowlist Filter:** Optionally restrict monitoring automatically to your own repositories (`self` / authenticated owner) or specific owners (e.g., `FaserF`).
-- **4-Layer Zero-Leak Privacy & Redaction Pipeline**
-  1. **Dynamic Secret Harvester:** Collects secret literals (tokens, passwords, keys, webhooks, coordinates, emails, partial email prefixes, hostnames) from Home Assistant Config Entries, `secrets.yaml`, and Supervisor add-on options.
-  2. **Built-in Regex Scrubbers:** Masks Bearer/JWT/GitHub/API/AWS/Telegram tokens, PEM private keys, key-value secrets, URL credentials, IPv4/IPv6, MAC addresses, Tailnet/local hostnames, emails, phone numbers, IBANs, UUIDs, GPS coordinates, and OS user paths.
-  3. **Custom User Rules:** Add custom literal domains/words or regexes (e.g., private domains) via Options Flow.
-  4. **Pre-Flight Leak Guard (Fail-Closed):** Scans every rendered title & body before GitHub submission; if any secret, private IP, Tailnet domain, or suspicious high-entropy token survives, submission is **aborted** and an HA Repair alert is created.
-- **Anti-Spam, Deduplication & Version Intelligence**
-  - Skips outdated integration/add-on versions by default (while supporting `-dev` / `#edge` pre-releases).
-  - Searches both exact reporter fingerprints and cross-user fuzzy matches across open and recently closed GitHub issues.
-  - Never duplicates open issues; optionally posts a single concise reproduction comment if your installed version is newer.
-  - Enforces configurable occurrence thresholds, per-fingerprint cooldowns, hourly global caps, and daily per-repo caps.
-- **GitHub Issue Template / Form Support**
-  - Fetches `.github/ISSUE_TEMPLATE/bug_report.yml` (and `.md` fallback) from the target repository and intelligently populates version fields, Home Assistant version, installation type dropdown, monorepo add-on dropdown (`app_name`), pre-release checkboxes, fenced log blocks, and verified checklists.
-- **Flexible Authentication & Hybrid Mode**
-  - Supports **GitHub OAuth Device Flow**, **Personal Access Token (PAT)**, and **GitHub App (Bot PEM)** — plus Hybrid Mode (primary GitHub App for installed repos + optional secondary user token for 3rd-party repos).
-- **Spook-Grade Minimal Footprint**
-  - Exposes 6 concise status/diagnostic sensors on a single device (no per-target entity clutter), interactive HA Repair flows for draft approval & leak alerts, System Health registration, privacy-safe Diagnostics download, and rich services.
+- **Modular Operational Profiles** (`profiles/`)
+  - **Automated Error & Diagnostic Reporting** (`automated_error_reporting`): Opt-in automated crash/error & redacted diagnostic reporting for supported integrations.
+  - **Automated Anonymous Data Analytics** (`automated_data_analytics`): Periodic anonymous usage counters reported strictly via GitHub Discussions on a configurable cooldown (default: `14` days).
+  - **Developer Mode** (`developer`): Integration & HA App developer mode supporting own repositories, `-dev`/`#edge` builds, and private repositories.
+- **Persistent, Privacy-Safe Instance ID**
+  - Deterministically derived (`ha-xxxx-xxxx`, e.g. `ha-4f9a-c21e`) via SHA-256 from Home Assistant's core instance UUID. Remains identical across HA Sentinel reinstalls without ever exposing your raw HA UUID.
+- **GitHub OAuth Device Flow Default (Zero Relay, Zero Repo Secrets)**
+  - Works out of the box for any public GitHub repository with native HA 2026.12 progress UX (`verification_uri` + `user_code`).
+  - Supports **PAT** and **GitHub App (PEM)** as secondary auth methods for private repositories and developer setups, plus **multi-account routing** (mapping UI stays hidden when only 1 account is configured).
+- **HACS-Style Remote Catalog, 100% Automatic `FaserF/*` Support & Opt-In Repairs**
+  - Loads official catalogs (`catalog/integrations.json`, `catalog/addons.json`, `catalog/analytics.json`) via ETag caching with bundled fallback.
+  - Any installed integration pointing to `github.com/FaserF/*` is automatically treated as officially supported—even brand-new repos before catalog inclusion.
+  - Supports universal `SOURCE_INTEGRATION_DISCOVERY` ([docs/INTEGRATION_DISCOVERY.md](docs/INTEGRATION_DISCOVERY.md)) and automatic HA Repairs opt-in prompts with a mandatory 3-point **Untested-Repo Warning Gate** for unlisted 3rd-party repositories.
+- **Smart Deduplication & Lifecycle Notifications**
+  - **Exact match:** Never duplicates; posts `Encountered same issue on instance <instance_id>`.
+  - **Similar match:** Never duplicates; posts a concise redacted comment with `<instance_id>`.
+  - **Issue-Created Notification (opt-out):** HA notification with issue title and direct link whenever an issue is autonomously opened.
+  - **Issue-Resolved Notification (per-repo opt-in):** Notifies you in HA once a tracked reported issue closes.
+  - **Dual Options Architecture:** Global Options Flow + native HA 2026.12 per-repository `ConfigSubentryFlow`.
+- **4-Layer Fail-Closed Privacy & Redaction Pipeline**
+  - Dynamic secret harvester + built-in regex scrubbers + custom user rules + Layer 4 fail-closed Pre-Flight Leak Guard. Full details in [docs/PRIVACY_AND_REDACTION.md](docs/PRIVACY_AND_REDACTION.md).
+- **100% Dynamic Custom Integration Security Analyzer (Zero Hardcoded CVEs)**
+  - Queries **OSV.dev** (`querybatch`) for `manifest.json` Python dependencies, **GitHub Advisory Database (GHSA)** + Releases/Tags (outdated, archived, unmaintained repos), and **HA 2026.12** manifest hygiene checks on a configurable interval (default: 24h), exposed via sensors, `binary_sensor`, HA Repairs, and the embedded HA Sentinel sidebar panel.
+
+---
+
+## GitHub Authentication Setup
+
+### 1. GitHub OAuth Device Flow (Default — Public Repositories)
+HA Sentinel ships with a pre-configured public GitHub OAuth App Client ID (`Ov23liE95Rkax0xQLKIe`) using RFC 8628 Device Flow (no client secret, no central relay server).
+- Select **GitHub OAuth Device Flow** during setup, open the displayed GitHub URL, and enter the one-time user code.
+- **Want to use your own OAuth App?**
+  1. Go to **GitHub -> Settings -> Developer settings -> OAuth Apps -> New OAuth App**.
+  2. Set Homepage & Callback URL to your repository URL and check **Enable Device Flow**.
+  3. Copy the public **Client ID** (do not generate a client secret) and enter it in HA Sentinel's Device Flow step.
+
+### 2. Personal Access Token (PAT) & GitHub App (Private Repositories & Developers)
+Private repositories are supported **only for repositories you own**:
+- **Fine-grained PAT:** Grant `Issues: Read and write` and `Metadata: Read-only` on the repositories you own.
+- **Classic PAT:** Grant `repo` scope (or `public_repo` for public repositories only).
+- **GitHub App (PEM):** Configure App ID, Installation ID (auto-detected if omitted), and private key PEM for bot-attributed reporting.
 
 ---
 
@@ -46,34 +65,22 @@ A **Spook-inspired Home Assistant helper integration** that monitors custom inte
 
 | Service | Description |
 |---|---|
-| `issue_reporter.scan_now` | Immediately refresh discovery, secrets, and add-on logs. |
-| `issue_reporter.test_redaction` | Test the 4-layer redaction + leak guard on sample text (returns response). |
-| `issue_reporter.preview_draft` | Render a full sanitized issue preview & duplicate check without posting (returns response). |
-| `issue_reporter.approve_draft` | Approve and publish a queued draft from Approval Queue or Dry-Run mode. |
-| `issue_reporter.dismiss_draft` | Dismiss a queued draft so it will not be prompted again. |
-| `issue_reporter.clear_cooldowns` | Clear local deduplication cooldowns (optionally for a single target). |
+| `ha_sentinel.scan_now` | Refresh remote catalog, discovery, secrets, and poll Supervisor add-on logs. |
+| `ha_sentinel.test_redaction` | Test the 4-layer redaction pipeline and Leak Guard on sample text (returns response). |
+| `ha_sentinel.preview_draft` | Render a sanitized issue preview and duplicate check without posting (returns response). |
+| `ha_sentinel.approve_draft` | Approve and publish a queued draft. |
+| `ha_sentinel.dismiss_draft` | Dismiss a queued draft permanently. |
+| `ha_sentinel.clear_cooldowns` | Clear local deduplication cooldowns. |
+| `ha_sentinel.run_security_scan` | Run live OSV.dev, GHSA, release freshness, and HA 2026.12 hygiene analysis now. |
+| `ha_sentinel.report_analytics` | Trigger anonymous GitHub Discussions analytics check-ins for opted-in integrations. |
 
 ---
 
-## Configuration & Options
+## Onboarding Your Integration or Add-on
 
-### Initial Setup (Config Flow)
-
-1. Go to **Settings -> Devices & services -> Add Integration -> Issue Reporter**.
-2. Choose primary GitHub authentication: **GitHub App (Bot PEM)**, **GitHub OAuth Device Flow**, or **Personal Access Token (PAT)**.
-3. *(Optional, for GitHub App)* Configure a fallback PAT / OAuth token for 3rd-party repositories where the App is not installed, or skip to restrict strictly to installed repos.
-4. Choose **Scope & Safety Defaults**:
-   - **Owner Filter Mode:** `self` (only repos owned by authenticated user/app), `custom` (explicit owner list such as `FaserF`), or `manual` (opt-in per target).
-   - **Minimum Severity:** `ERROR` (recommended), `WARNING`, or `CRITICAL`.
-   - **Global Dry-Run Mode:** Recommended to verify redaction and template mapping before enabling live submission.
-   - **Custom Redactions:** Comma-separated private domains or keywords to always mask.
-
-### Options Flow Parameters
-
-- **General & Safety:** Owner filter mode/list, global dry-run, default minimum severity, minimum occurrences & window, cooldown hours, hourly & per-repo daily caps, skip outdated versions, allow dev/edge builds, comment on newer version, add-on poll interval.
-- **Local Error Filters:** Toggle ignore rules for Network/Timeout/DNS/502–504 errors, Authentication/401/403 errors, Rate Limits (429), Lifecycle/Shutdown cancellations, plus custom ignore regex patterns.
-- **Privacy & Redaction:** Custom literal domains/words, custom redaction regexes, and Strict High-Entropy Leak Guard toggle.
-- **Manage Integrations & Add-ons:** Independently enable/disable targets, set per-target mode (`auto`, `approval`, `dry_run`), override minimum severity, or override target GitHub repository (`owner/repo`).
+- See [SUPPORTED_INTEGRATIONS.md](SUPPORTED_INTEGRATIONS.md) for all officially validated repositories.
+- Open a **Support Add** or **Analytics Add** issue using this repository's GitHub Issue Templates (must be opened by the repository owner).
+- Read [docs/INTEGRATION_DISCOVERY.md](docs/INTEGRATION_DISCOVERY.md) for the zero-dependency `SOURCE_INTEGRATION_DISCOVERY` helper.
 
 ---
 
@@ -81,43 +88,33 @@ A **Spook-inspired Home Assistant helper integration** that monitors custom inte
 ## Installation
 
 ### Via Home Assistant Marketplace (fka HACS) (Recommended)
-
-1. Open Home Assistant Marketplace (fka HACS) in Home Assistant -> **Integrations** -> 3-dot menu -> **Custom repositories**.
-2. Add `https://github.com/FaserF/ha-issue-reporter` with category **Integration**.
-3. Install **Issue Reporter** and restart Home Assistant.
+1. Open Home Assistant Marketplace (fka HACS) -> **Integrations** -> 3-dot menu -> **Custom repositories**.
+2. Add `https://github.com/FaserF/ha-sentinel` with category **Integration**.
+3. Install **HA Sentinel** and restart Home Assistant.
 
 ### Manual Installation
-
-1. Download the latest `issue_reporter.zip` from [Releases](https://github.com/FaserF/ha-issue-reporter/releases).
-2. Extract into `<config>/custom_components/issue_reporter/`.
+1. Download `ha_sentinel.zip` from [Releases](https://github.com/FaserF/ha-sentinel/releases).
+2. Extract into `<config>/custom_components/ha_sentinel/`.
 3. Restart Home Assistant.
-
----
 <!-- ha-marketplace:exclude-end -->
 
 ## Removal
 
-1. Go to **Settings -> Devices & services -> Issue Reporter** -> 3-dot menu -> **Delete**.
-2. Uninstall via Home Assistant Marketplace (fka HACS) or delete `<config>/custom_components/issue_reporter/` and restart Home Assistant.
-
----
+1. Go to **Settings -> Devices & services -> HA Sentinel** -> 3-dot menu -> **Delete**.
+2. Uninstall via Home Assistant Marketplace (fka HACS) or remove `<config>/custom_components/ha_sentinel/` and restart Home Assistant.
 
 ## Known Limitations & Data Updates
 
-- Custom integration logs are captured live in memory after Home Assistant starts (plus a one-time recent core log backfill on startup on HAOS).
-- Add-on log monitoring requires Home Assistant Supervisor (`Home Assistant OS` or `Supervised`).
-- Supervisor add-ons are polled on a configurable interval (default: 10 minutes), while GitHub repository metadata and issue templates are cached locally for 24 hours (6 hours for latest release tags).
-
----
+- Custom integration logs are captured live in memory after startup (with one-time recent core log backfill on HAOS).
+- Add-on monitoring requires Home Assistant Supervisor.
+- Remote catalogs, repository metadata, issue templates, and security scans use ETag/TTL caching to protect GitHub API quotas.
 
 ## Troubleshooting
 
-- **Pending Drafts not posting:** Check if **Global Dry-Run** is enabled or the target is set to `approval` mode (check **Settings -> System -> Repairs**).
-- **Target skipped with `outdated_version`:** Update the integration or add-on to the latest release, or enable *Allow dev/edge builds* / disable *Skip outdated versions* in Options.
-- **Leak Guard aborted an issue:** Open the Repair notification or run `issue_reporter.test_redaction` to identify the unmasked string and add a custom redaction rule if needed.
+- **Pending Drafts not posting:** Check if **Global Dry-Run** or `approval` mode is active (see **Settings -> System -> Repairs** or the **HA Sentinel** sidebar panel).
+- **Leak Guard blocked a report:** Run `ha_sentinel.test_redaction` to inspect unmasked tokens and add custom redaction rules in Options if needed.
+- **Untested 3rd-party repo will not enable:** Confirm the untested-repository warning checkbox inside the repository's Config Subentry or target options.
 
----
+## License
 
-## Contributing & License
-
-Contributions are welcome! Distributed under the [MIT License](LICENSE).
+Distributed under the [MIT License](LICENSE).

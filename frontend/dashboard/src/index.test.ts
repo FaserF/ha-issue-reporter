@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import "./index";
 
-describe("issue-reporter dashboard elements", () => {
+describe("ha-sentinel dashboard elements", () => {
   it("registers custom elements", () => {
-    expect(customElements.get("issue-reporter-summary-card")).toBeDefined();
-    expect(customElements.get("issue-reporter-badge")).toBeDefined();
+    expect(customElements.get("ha-sentinel-summary-card")).toBeDefined();
+    expect(customElements.get("ha-sentinel-badge")).toBeDefined();
   });
 });

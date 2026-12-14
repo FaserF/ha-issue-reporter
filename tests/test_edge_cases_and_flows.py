@@ -10,7 +10,7 @@ from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.issue_reporter.const import (
+from custom_components.ha_sentinel.const import (
     AUTH_DEVICE_FLOW,
     AUTH_PAT,
     CONF_AUTH_METHOD,
@@ -23,10 +23,10 @@ from custom_components.issue_reporter.const import (
     DOMAIN,
     OWNER_FILTER_SELF,
 )
-from custom_components.issue_reporter.dedup import DuplicateMatch
-from custom_components.issue_reporter.log_monitor import async_poll_addon_logs
-from custom_components.issue_reporter.models import LogEvent, TargetInfo
-from custom_components.issue_reporter.repairs import PendingDraftRepairFlow
+from custom_components.ha_sentinel.dedup import DuplicateMatch
+from custom_components.ha_sentinel.log_monitor import async_poll_addon_logs
+from custom_components.ha_sentinel.models import LogEvent, TargetInfo
+from custom_components.ha_sentinel.repairs import PendingDraftRepairFlow
 
 from .test_coordinator_and_entities import _setup_integration
 
@@ -76,14 +76,14 @@ async def test_coordinator_edge_outcomes_and_state_persistence(
         message="Duplicate bug report payload",
     )
     with patch(
-        "custom_components.issue_reporter.coordinator.async_check_github_duplicate",
+        "custom_components.ha_sentinel.event_pipeline.async_check_github_duplicate",
         return_value=DuplicateMatch(action="skip_open", issue_number=10),
     ):
         assert await coord._async_process_event(ev_dup) == "skip_open"
 
     await coord.async_clear_cooldowns()
     with patch(
-        "custom_components.issue_reporter.coordinator.async_check_github_duplicate",
+        "custom_components.ha_sentinel.event_pipeline.async_check_github_duplicate",
         return_value=DuplicateMatch(
             action="comment_open", issue_number=10, comment_body="Still occurs"
         ),
@@ -94,7 +94,7 @@ async def test_coordinator_edge_outcomes_and_state_persistence(
     await coord.async_clear_cooldowns()
     coord.github.async_fetch_bug_templates = AsyncMock(return_value=[])
     with patch(
-        "custom_components.issue_reporter.coordinator.async_check_github_duplicate",
+        "custom_components.ha_sentinel.event_pipeline.async_check_github_duplicate",
         return_value=DuplicateMatch(action="none"),
     ):
         assert await coord._async_process_event(ev_dup) == "dry_run_draft"
@@ -104,7 +104,7 @@ async def test_coordinator_edge_outcomes_and_state_persistence(
     await coord.async_clear_cooldowns()
     with (
         patch(
-            "custom_components.issue_reporter.coordinator.async_check_github_duplicate",
+            "custom_components.ha_sentinel.event_pipeline.async_check_github_duplicate",
             return_value=DuplicateMatch(action="none"),
         ),
         patch.object(
@@ -175,7 +175,7 @@ async def test_addon_poller_error_state_fallback(hass) -> None:
 
     hass.data["hassio"] = _DummyHassio()
     with patch(
-        "custom_components.issue_reporter.log_monitor.is_hassio", return_value=True
+        "custom_components.ha_sentinel.log_monitor.is_hassio", return_value=True
     ):
         events = await async_poll_addon_logs(
             hass,
@@ -200,7 +200,7 @@ async def test_device_flow_and_remaining_options_steps(hass) -> None:
 
     with (
         patch(
-            "custom_components.issue_reporter.config_flow.async_request_device_code",
+            "custom_components.ha_sentinel.config_flow.async_request_device_code",
             return_value={
                 "device_code": "dc1",
                 "user_code": "ABCD-EFGH",
@@ -209,11 +209,11 @@ async def test_device_flow_and_remaining_options_steps(hass) -> None:
             },
         ),
         patch(
-            "custom_components.issue_reporter.config_flow.async_poll_device_token",
+            "custom_components.ha_sentinel.config_flow.async_poll_device_token",
             return_value="gho_oauth_tok",
         ),
         patch(
-            "custom_components.issue_reporter.config_flow.async_validate_pat",
+            "custom_components.ha_sentinel.config_flow.async_validate_pat",
             return_value={"login": "FaserF", "scopes": ["public_repo"]},
         ),
     ):
@@ -307,7 +307,7 @@ async def test_device_flow_and_remaining_options_steps(hass) -> None:
         o3["flow_id"], {"next_step_id": "auth"}
     )
     with patch(
-        "custom_components.issue_reporter.options_flow.async_validate_pat",
+        "custom_components.ha_sentinel.options_flow.async_validate_pat",
         return_value={"login": "FaserF", "scopes": ["public_repo"]},
     ):
         a_done = await hass.config_entries.options.async_configure(
@@ -324,8 +324,8 @@ async def test_retry_outbox_and_flood_breaker(
     """Test fallback retry outbox on network failure + flush, and anti-flood breaker."""
     from datetime import UTC, datetime, timedelta
 
-    from custom_components.issue_reporter.github_types import GitHubNetworkError
-    from custom_components.issue_reporter.submission import async_flush_retry_queue
+    from custom_components.ha_sentinel.github_types import GitHubNetworkError
+    from custom_components.ha_sentinel.submission import async_flush_retry_queue
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -340,33 +340,31 @@ async def test_retry_outbox_and_flood_breaker(
     entry.add_to_hass(hass)
     with (
         patch(
-            "custom_components.issue_reporter.discovery.async_get_custom_components",
+            "custom_components.ha_sentinel.discovery.async_get_custom_components",
             return_value=mock_custom_components,
         ),
         patch(
-            "custom_components.issue_reporter.auth.GitHubAuthManager.async_initialize",
+            "custom_components.ha_sentinel.auth.GitHubAuthManager.async_initialize",
             return_value=None,
         ),
+        patch("custom_components.ha_sentinel.discovery.is_hassio", return_value=True),
         patch(
-            "custom_components.issue_reporter.discovery.is_hassio", return_value=True
-        ),
-        patch(
-            "custom_components.issue_reporter.discovery.get_supervisor_client",
+            "custom_components.ha_sentinel.discovery.get_supervisor_client",
             return_value=mock_supervisor_client,
         ),
         patch(
-            "custom_components.issue_reporter.coordinator.is_hassio", return_value=False
+            "custom_components.ha_sentinel.coordinator.is_hassio", return_value=False
         ),
         patch(
-            "custom_components.issue_reporter.coordinator.async_fetch_core_logs",
+            "custom_components.ha_sentinel.coordinator.async_fetch_core_logs",
             return_value=[],
         ),
         patch(
-            "custom_components.issue_reporter.github_client.GitHubClient.async_get_repo_info",
+            "custom_components.ha_sentinel.github_client.GitHubClient.async_get_repo_info",
             return_value={"has_issues": True, "archived": False, "disabled": False},
         ),
         patch(
-            "custom_components.issue_reporter.github_client.GitHubClient.async_get_latest_release",
+            "custom_components.ha_sentinel.github_client.GitHubClient.async_get_latest_release",
             return_value="v2.5.7",
         ),
     ):

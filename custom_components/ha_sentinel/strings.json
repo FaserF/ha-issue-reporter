@@ -1,0 +1,382 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HA Sentinel Setup",
+        "description": "Choose how HA Sentinel should authenticate with GitHub. GitHub OAuth Device Flow is recommended and works out of the box for any public repository.",
+        "data": {
+          "auth_method": "Primary Authentication Method"
+        }
+      },
+      "discovery_opt_in": {
+        "title": "Configure {target} in HA Sentinel",
+        "description": "HA Sentinel detected **{target}** (`{repo}`). Choose whether automated error/warning reports, redacted diagnostics, and anonymous analytics may be submitted.\n\n- [Privacy & Redaction Documentation]({privacy_url})\n- [Officially Supported Integrations]({supported_url})\n\n**Privacy Disclaimer:** While HA Sentinel runs a 4-layer redaction pipeline and fail-closed Leak Guard, redaction errors can occur and isolated sensitive data might remain unmasked. Officially supported integrations are tested against these rules.",
+        "data": {
+          "auto_reporting": "Enable automated error & warning reporting to GitHub",
+          "diagnostic_reporting": "Include redacted diagnostic metadata",
+          "analytics_enabled": "Enable anonymous opt-in analytics reporting",
+          "untested_repo_confirmed": "I understand HA Sentinel has NOT been tested with this repository, uncontrolled edge cases may cause issue spamming, and integration-specific structures may prevent reliable masking/redaction."
+        }
+      },
+      "auth_pat": {
+        "title": "Personal Access Token",
+        "description": "Enter a GitHub PAT with issue creation permission (`public_repo`, or `repo` for private repositories you own).",
+        "data": {
+          "github_token": "GitHub Token"
+        }
+      },
+      "auth_github_app": {
+        "title": "GitHub App (Bot) Credentials",
+        "description": "Configure your GitHub App for developer or private-repo setups. Installation ID is auto-detected if left empty.",
+        "data": {
+          "app_id": "GitHub App ID",
+          "installation_id": "Installation ID (Optional)",
+          "private_key": "Private Key (PEM)"
+        }
+      },
+      "auth_device_flow": {
+        "title": "GitHub OAuth Device Flow",
+        "description": "Authorize HA Sentinel with GitHub without creating tokens or using a central relay. Use the pre-filled public Client ID or supply your own OAuth App Client ID.",
+        "data": {
+          "oauth_client_id": "GitHub OAuth Client ID"
+        }
+      },
+      "device_flow_wait": {
+        "title": "Authorize in GitHub",
+        "description": "Open **{verification_uri}** and enter code **`{user_code}`** to authorize HA Sentinel."
+      },
+      "fallback_auth": {
+        "title": "3rd-Party Repository Fallback (Optional)",
+        "description": "A GitHub App can only open issues on repositories where it is installed. Optionally attach a user token for 3rd-party repositories.",
+        "data": {
+          "fallback_auth_method": "Fallback Authentication",
+          "fallback_token": "Fallback PAT (if PAT selected)"
+        }
+      },
+      "scope": {
+        "title": "Profiles, Monitoring Scope & Privacy Defaults",
+        "description": "Select operational profiles and default scope for HA Sentinel. Authenticated account: **{owner}**.",
+        "data": {
+          "profiles": "Active Operational Profiles",
+          "owner_filter_mode": "Repository Owner Filter",
+          "owner_allowlist": "Custom Allowed Owners (comma-separated, e.g. FaserF)",
+          "min_severity": "Default Minimum Log Severity",
+          "dry_run": "Enable Global Dry-Run Mode (preview drafts without posting)",
+          "require_approval": "Require Manual Approval Before Creating Issues",
+          "draft_notification_mode": "Pending Draft Approval Alert Type",
+          "draft_notify_service": "Optional Push Notify Service (e.g. notify.mobile_app_phone)",
+          "custom_redactions": "Extra Private Domains / Words to Redact (comma-separated)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate GitHub",
+        "description": "Stored GitHub credentials failed or expired. Please provide updated credentials.",
+        "data": {
+          "github_token": "GitHub Token",
+          "private_key": "Private Key (PEM)"
+        }
+      }
+    },
+    "progress": {
+      "wait_device_flow": "Waiting for GitHub Device Flow authorization at {verification_uri} with code {user_code}..."
+    },
+    "error": {
+      "invalid_auth": "GitHub rejected the provided token.",
+      "invalid_app_auth": "GitHub App ID, Installation ID, or PEM private key could not be verified.",
+      "device_flow_error": "Could not initiate or complete GitHub OAuth Device Flow.",
+      "untested_repo_confirmation_required": "You must explicitly confirm the untested-repository risk warning before enabling automated reporting for an unlisted repository."
+    },
+    "abort": {
+      "already_configured": "HA Sentinel is already configured.",
+      "already_decided": "An opt-in decision for this integration was already saved.",
+      "opt_in_saved": "Opt-in preferences saved for this integration.",
+      "reauth_successful": "Re-authentication succeeded.",
+      "device_flow_error": "GitHub Device Flow authorization failed.",
+      "expired_token": "GitHub Device Flow code expired before authorization completed.",
+      "access_denied": "GitHub Device Flow authorization was denied."
+    }
+  },
+  "config_subentries": {
+    "repository": {
+      "initiate_flow": {
+        "user": "Add repository configuration"
+      },
+      "entry_type": "Repository",
+      "step": {
+        "user": {
+          "title": "Select Repository",
+          "description": "Choose an installed integration or add-on repository to configure granular HA Sentinel options.",
+          "data": {
+            "target_key": "Discovered Target",
+            "repo": "GitHub Repository (owner/repo)"
+          }
+        },
+        "configure": {
+          "title": "Configure {repo}",
+          "description": "Granular settings for **{repo}**. See [Privacy & Redaction]({privacy_url}) and [Supported Integrations]({supported_url}).",
+          "data": {
+            "auto_reporting": "Enable automated error reporting",
+            "diagnostic_reporting": "Include redacted diagnostic metadata",
+            "notify_issue_created": "Notify me in Home Assistant when an issue is created (opt-out)",
+            "notify_issue_resolved": "Notify me in Home Assistant when a reported issue is resolved (opt-in)",
+            "analytics_enabled": "Enable anonymous GitHub analytics for this repository",
+            "min_severity": "Minimum Log Severity",
+            "account_id": "GitHub Account for this Repository",
+            "untested_repo_confirmed": "I understand HA Sentinel has NOT been tested with this repository, uncontrolled edge cases may cause issue spamming, and integration-specific structures may prevent reliable masking/redaction."
+          }
+        },
+        "reconfigure": {
+          "title": "Reconfigure {repo}",
+          "description": "Update granular settings for **{repo}**.",
+          "data": {
+            "auto_reporting": "Enable automated error reporting",
+            "diagnostic_reporting": "Include redacted diagnostic metadata",
+            "notify_issue_created": "Notify me in Home Assistant when an issue is created (opt-out)",
+            "notify_issue_resolved": "Notify me in Home Assistant when a reported issue is resolved (opt-in)",
+            "analytics_enabled": "Enable anonymous GitHub analytics for this repository",
+            "min_severity": "Minimum Log Severity",
+            "account_id": "GitHub Account for this Repository",
+            "untested_repo_confirmed": "I understand HA Sentinel has NOT been tested with this repository, uncontrolled edge cases may cause issue spamming, and integration-specific structures may prevent reliable masking/redaction."
+          }
+        }
+      },
+      "error": {
+        "untested_repo_confirmation_required": "You must confirm the untested-repository warning before enabling automated reporting."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HA Sentinel Global Settings",
+        "menu_options": {
+          "profiles": "Operational Profiles",
+          "general": "General, Notifications & Anti-Spam",
+          "analytics_security": "Analytics Cooldown & Security Scanner",
+          "filters": "Local & Transient Error Filters",
+          "redaction": "Privacy & Custom Redaction Rules",
+          "integrations": "Manage Custom Integrations",
+          "addons": "Manage Supervisor Add-ons",
+          "accounts": "Add Secondary GitHub Account",
+          "auth": "Update GitHub Tokens"
+        }
+      },
+      "profiles": {
+        "title": "Operational Profiles",
+        "description": "Combine modular HA Sentinel profiles cleanly without redundancy.",
+        "data": {
+          "profiles": "Active Profiles"
+        }
+      },
+      "analytics_security": {
+        "title": "Analytics & Dynamic Security Scanner",
+        "data": {
+          "analytics_cooldown_days": "Anonymous GitHub analytics reporting cooldown",
+          "security_scan_enabled": "Enable dynamic custom integration security analysis (OSV.dev & GHSA)",
+          "security_scan_interval_hours": "Security scan interval (hours)"
+        }
+      },
+      "general": {
+        "title": "General, Notifications & Anti-Spam",
+        "data": {
+          "owner_filter_mode": "Repository Owner Filter",
+          "owner_allowlist": "Allowed GitHub Owners (comma-separated)",
+          "dry_run": "Global Dry-Run Mode",
+          "require_approval": "Require Manual Approval Before Creating Issues",
+          "diagnostic_reporting": "Include redacted diagnostic metadata by default",
+          "notify_issue_created": "Notify on autonomous issue creation (opt-out)",
+          "notify_issue_resolved": "Notify when reported issues are resolved (default)",
+          "draft_notification_mode": "Pending Draft Approval Alert Type",
+          "draft_notify_service": "Optional Push Notify Service (e.g. notify.mobile_app_phone)",
+          "min_severity": "Default Minimum Severity",
+          "min_occurrences_error": "Minimum ERROR occurrences before reporting",
+          "min_occurrences_warning": "Minimum WARNING occurrences before reporting",
+          "occurrence_window_minutes": "Occurrence counting window (minutes)",
+          "cooldown_hours": "Per-fingerprint cooldown (hours)",
+          "max_issues_per_hour": "Maximum issues created per hour",
+          "max_issues_per_repo_day": "Maximum issues per repository per day",
+          "skip_outdated": "Skip outdated integration/add-on versions",
+          "allow_dev_edge": "Allow reporting from dev / edge pre-releases",
+          "comment_on_newer_version": "Comment once on matching open issue if running newer version",
+          "addon_poll_minutes": "Supervisor add-on log poll interval (minutes)",
+          "include_core_addons": "Include official core_* add-ons in discovery"
+        }
+      },
+      "filters": {
+        "title": "Local & Transient Error Filters",
+        "data": {
+          "ignore_network_errors": "Ignore network, DNS, timeout, and 502/503/504 errors",
+          "ignore_auth_errors": "Ignore local authentication, 401/403, and expired session errors",
+          "ignore_rate_limit_errors": "Ignore HTTP 429 rate-limit errors",
+          "ignore_lifecycle_errors": "Ignore shutdown and task cancellation errors",
+          "custom_ignore_patterns": "Custom ignore regex patterns (one per line)"
+        }
+      },
+      "redaction": {
+        "title": "Privacy & Custom Redaction Rules",
+        "data": {
+          "custom_redactions": "Extra literal domains / keywords to mask",
+          "custom_redaction_regexes": "Extra redaction regex patterns (one per line)",
+          "strict_entropy_guard": "Enable strict high-entropy Pre-Flight Leak Guard"
+        }
+      },
+      "integrations": {
+        "title": "Manage Custom Integrations",
+        "data": {
+          "target_key": "Select Custom Integration"
+        }
+      },
+      "addons": {
+        "title": "Manage Supervisor Add-ons",
+        "data": {
+          "target_key": "Select Supervisor Add-on"
+        }
+      },
+      "edit_target": {
+        "title": "Configure {target_name}",
+        "data": {
+          "enabled": "Enable automated monitoring & reporting",
+          "mode": "Submission Mode",
+          "min_severity": "Minimum Severity",
+          "diagnostic_reporting": "Include redacted diagnostic metadata",
+          "notify_issue_created": "Notify when an issue is created",
+          "notify_issue_resolved": "Notify when a reported issue is resolved",
+          "analytics_enabled": "Enable anonymous GitHub analytics",
+          "repo_override": "Target GitHub Repository Override (owner/repo)",
+          "ignore_patterns": "Target-specific ignore regexes (one per line)",
+          "account_id": "GitHub Account for this Target",
+          "untested_repo_confirmed": "I understand HA Sentinel has NOT been tested with this repository, uncontrolled edge cases may cause issue spamming, and integration-specific structures may prevent reliable masking/redaction."
+        }
+      },
+      "accounts": {
+        "title": "Add Secondary GitHub Account",
+        "description": "Adding a second GitHub account unlocks per-repository account mapping.",
+        "data": {
+          "account_label": "Account Label (e.g. Work / Bot)",
+          "github_token": "GitHub Personal Access Token"
+        }
+      },
+      "auth": {
+        "title": "Update GitHub Tokens",
+        "description": "Leave a field blank to keep the existing credential.",
+        "data": {
+          "github_token": "New Primary GitHub Token (PAT)",
+          "fallback_token": "New Fallback GitHub Token (PAT)"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "GitHub rejected the provided token.",
+      "invalid_regex": "One or more regular expressions are invalid.",
+      "untested_repo_confirmation_required": "You must explicitly confirm the untested-repository warning before enabling an unlisted repository."
+    },
+    "abort": {
+      "no_targets_found": "No discovered targets of this type were found."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "security_advisory_alert": {
+        "name": "Security advisory alert"
+      }
+    },
+    "sensor": {
+      "monitored_targets": {
+        "name": "Monitored targets"
+      },
+      "pending_drafts": {
+        "name": "Pending issue drafts"
+      },
+      "issues_created": {
+        "name": "Issues created"
+      },
+      "duplicates_suppressed": {
+        "name": "Suppressed events"
+      },
+      "security_findings": {
+        "name": "Security findings"
+      },
+      "instance_id": {
+        "name": "Instance ID"
+      },
+      "leak_guard_blocks": {
+        "name": "Leak guard blocks"
+      },
+      "github_api_remaining": {
+        "name": "GitHub API remaining"
+      }
+    },
+    "button": {
+      "approve_latest_draft": {
+        "name": "Approve latest draft"
+      },
+      "approve_all_drafts": {
+        "name": "Approve all drafts"
+      },
+      "scan_now": {
+        "name": "Scan now"
+      },
+      "clear_cooldowns": {
+        "name": "Clear cooldowns"
+      }
+    }
+  },
+  "issues": {
+    "integration_opt_in": {
+      "title": "Enable HA Sentinel for {target}?",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Automated Reporting Opt-In for {target}",
+            "description": "**{target}** (`{repo}`) is officially supported by HA Sentinel.\n\nChoose whether HA Sentinel may automatically submit deduplicated, redacted error/warning reports and diagnostics as GitHub issues.\n\n- [What data is collected & how redaction works]({privacy_url})\n- [Supported Integrations Overview]({supported_url})\n\n**Disclaimer:** Redaction errors can occur and isolated sensitive data might remain unmasked. Officially supported integrations are tested against HA Sentinel's redaction and template rules.",
+            "data": {
+              "opt_in_error_reporting": "Allow automated error & warning reporting to GitHub",
+              "opt_in_diagnostics": "Allow redacted diagnostic metadata in issue reports",
+              "opt_in_analytics": "Allow anonymous usage analytics via GitHub Discussions"
+            }
+          }
+        }
+      }
+    },
+    "security_advisory_detected": {
+      "title": "Security advisory ({severity}) in {integration}",
+      "description": "HA Sentinel detected a **{severity}** security finding for **{integration}**:\n\n**{title}**\n\n{summary}\n\nMore details: {advisory_url}"
+    },
+    "pending_draft_approval": {
+      "title": "Review GitHub issue draft for {target}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Review sanitized issue for {repo}",
+            "description": "HA Sentinel prepared an issue for **{target}** (`{repo}`):\n\n**Title:** `{title}`\n\n```\n{excerpt}\n```\n\nChoose whether to publish this issue to GitHub or dismiss it permanently.",
+            "data": {
+              "action": "Action"
+            }
+          }
+        },
+        "abort": {
+          "action_failed": "Could not publish the draft to GitHub. Check logs and credentials."
+        }
+      }
+    },
+    "leak_guard_blocked": {
+      "title": "Pre-Flight Leak Guard blocked report for {target}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Sensitive data prevented from leaving Home Assistant",
+            "description": "HA Sentinel aborted creating a GitHub issue for **{target}** because Layer 4 Pre-Flight Leak Guard detected potentially sensitive patterns: `{reasons}`.\n\nNo data was sent to GitHub. Confirm to acknowledge and dismiss this alert."
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_configured": {
+      "message": "HA Sentinel is not configured."
+    },
+    "not_loaded": {
+      "message": "HA Sentinel is currently not loaded."
+    }
+  }
+}

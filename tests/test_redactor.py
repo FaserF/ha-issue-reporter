@@ -7,12 +7,12 @@ from unittest.mock import patch
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.issue_reporter.const import (
+from custom_components.ha_sentinel.const import (
     CONF_CUSTOM_REDACTION_REGEXES,
     CONF_CUSTOM_REDACTIONS,
     CONF_STRICT_ENTROPY_GUARD,
 )
-from custom_components.issue_reporter.redactor import PrivacyRedactor
+from custom_components.ha_sentinel.redactor import PrivacyRedactor
 
 
 async def test_regex_scrubber_layers(hass) -> None:
@@ -84,9 +84,7 @@ async def test_harvest_secrets_from_config_entries_and_yaml(
     redactor = PrivacyRedactor({})
     with (
         patch.object(hass.config, "path", return_value=str(secrets_file)),
-        patch(
-            "custom_components.issue_reporter.redactor.is_hassio", return_value=False
-        ),
+        patch("custom_components.ha_sentinel.redactor.is_hassio", return_value=False),
     ):
         count = await redactor.async_refresh_secrets(hass)
 
@@ -130,7 +128,7 @@ async def test_leak_guard_fail_closed_aborts_unredacted_secrets(hass) -> None:
     # Normal version tags and fingerprint comment must pass cleanly
     ok4, reasons4 = redactor.verify_no_leaks(
         "[Bug]: [entramirror] AddonStateError on 0.1.2-dev-20261122-0127-2e80491",
-        "Version: 0.1.2-dev-20261122-0127-2e80491\n<!-- ha-issue-reporter:fingerprint=abcdef1234567890 version=0.1.2 -->",
+        "Version: 0.1.2-dev-20261122-0127-2e80491\n<!-- ha-sentinel:fingerprint=abcdef1234567890 version=0.1.2 -->",
     )
     assert ok4 is True
     assert reasons4 == []
@@ -140,7 +138,7 @@ async def test_public_owner_repo_not_harvested_and_template_urls_allowed(
     hass, tmp_path: Path
 ) -> None:
     """Public GitHub owners/repos/domains must never trigger Leak Guard false positives."""
-    from custom_components.issue_reporter.models import TargetInfo
+    from custom_components.ha_sentinel.models import TargetInfo
 
     entry = MockConfigEntry(
         domain="openwrt",
@@ -187,9 +185,7 @@ async def test_public_owner_repo_not_harvested_and_template_urls_allowed(
 
     with (
         patch.object(hass.config, "path", return_value=str(secrets_file)),
-        patch(
-            "custom_components.issue_reporter.redactor.is_hassio", return_value=False
-        ),
+        patch("custom_components.ha_sentinel.redactor.is_hassio", return_value=False),
     ):
         await redactor.async_refresh_secrets(hass)
 
@@ -204,7 +200,7 @@ async def test_public_owner_repo_not_harvested_and_template_urls_allowed(
     body = (
         "Reported for https://github.com/FaserF/ha-openwrt by faserf.\n"
         "---\n"
-        "*Reported automatically by [ha-issue-reporter](https://github.com/FaserF/ha-issue-reporter).*"
+        "*Reported automatically by [ha-sentinel](https://github.com/FaserF/ha-sentinel).*"
     )
     ok, reasons = redactor.verify_no_leaks("[Bug]: Error in openwrt", body)
     assert ok is True
@@ -233,11 +229,11 @@ async def test_public_owner_repo_not_harvested_and_template_urls_allowed(
     r2 = PrivacyRedactor({CONF_CUSTOM_REDACTIONS: ["my-secret-town"]})
     raw_title, raw_body = r2.redact_rendered_issue(
         "[Bug]: Failure in my-secret-town",
-        "Station my-secret-town unreachable\n<!-- ha-issue-reporter:fp=deadbeef12345678 -->",
+        "Station my-secret-town unreachable\n<!-- ha-sentinel:fp=deadbeef12345678 -->",
     )
     assert "my-secret-town" not in raw_title
     assert "my-secret-town" not in raw_body
-    assert "<!-- ha-issue-reporter:fp=deadbeef12345678 -->" in raw_body
+    assert "<!-- ha-sentinel:fp=deadbeef12345678 -->" in raw_body
     ok_clean, reasons_clean = r2.verify_no_leaks(raw_title, raw_body)
     assert ok_clean is True
     assert reasons_clean == []

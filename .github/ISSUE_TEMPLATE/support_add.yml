@@ -1,0 +1,72 @@
+name: "➕ Add Integration / Add-on Support Request"
+description: "Request official HA Sentinel catalog support for a Home Assistant custom integration or Supervisor add-on you own."
+title: "[Support Add]: "
+labels: ["catalog:add"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### Official HA Sentinel Support Request
+        Submit your Home Assistant custom integration or Supervisor add-on for automated validation and inclusion in the HA Sentinel official catalog.
+        **Ownership Rule:** You must be the owner of the target repository (`issue author == repository owner`, e.g. `FaserF/SwitchCraft` -> owned by `FaserF`).
+
+  - type: dropdown
+    id: type
+    attributes:
+      label: Component Type
+      description: Select whether this repository provides a Home Assistant custom integration or Supervisor add-on(s).
+      options:
+        - integration
+        - addon
+      default: 0
+    validations:
+      required: true
+
+  - type: input
+    id: repository
+    attributes:
+      label: GitHub Repository
+      description: Enter the repository in `owner/repo` format (e.g., `FaserF/ha-openwrt`).
+      placeholder: "owner/repo"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: visibility
+    attributes:
+      label: Repository Visibility
+      description: Public repositories are validated automatically via GitHub API; private repositories are ownership-verified without requiring public clone access.
+      options:
+        - public
+        - private
+      default: 0
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: features
+    attributes:
+      label: Opt-In Features to Enable
+      description: Select which HA Sentinel features should be enabled for users who opt in.
+      options:
+        - label: "Automated error & crash issue reporting (`automated_error_reporting`)"
+          required: true
+        - label: "Redacted diagnostic data reporting (`diagnostic_reporting`)"
+          required: false
+        - label: "Automatic HA notifications on issue creation (`issue_notifications`)"
+          required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Mandatory Maintainer Confirmations
+      description: All confirmations below are required before HA Sentinel will open a catalog PR.
+      options:
+        - label: "I am the repository owner (`issue author == repository owner`) and authorize official HA Sentinel catalog inclusion."
+          required: true
+        - label: "I acknowledge the residual risk that masked/redacted data could still leak in unusual edge cases."
+          required: true
+        - label: "I am willing to test and maintain HA Sentinel compatibility for this repository."
+          required: true
+        - label: "I acknowledge the residual risk of issue spamming despite HA Sentinel's deduplication, cooldown, and flood-breaker safeguards."
+          required: true

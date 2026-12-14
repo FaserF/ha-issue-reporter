@@ -1,0 +1,174 @@
+name: Catalog Intake
+
+on:
+  issues:
+    types: [opened, edited, labeled]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Issue number to process"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: catalog-intake-${{ github.event.issue.number || inputs.issue_number }}
+  cancel-in-progress: false
+
+jobs:
+  intake:
+    name: Process Catalog Request
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.issue.labels.*.name, 'catalog:add') ||
+      contains(github.event.issue.labels.*.name, 'catalog:analytics') ||
+      contains(github.event.issue.labels.*.name, 'catalog:update') ||
+      contains(github.event.issue.labels.*.name, 'catalog:remove')
+    steps:
+      - name: Generate Bot Token (faserf-hermes-agent)
+        id: bot-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
+      - name: Checkout HA Sentinel
+        uses: actions/checkout@v7
+        with:
+          token: ${{ steps.bot-token.outputs.token }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install Validation Dependencies
+        run: pip install --no-cache-dir jsonschema pyyaml packaging
+
+      - name: Load Issue Details
+        id: issue
+        uses: actions/github-script@v9
+        with:
+          github-token: ${{ steps.bot-token.outputs.token }}
+          script: |
+            const fs = require("fs");
+            const num = Number("${{ github.event.issue.number || inputs.issue_number }}");
+            const { data: issue } = await github.rest.issues.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: num,
+            });
+            const labels = (issue.labels || []).map((l) => (typeof l === "string" ? l : l.name));
+            let action = "";
+            if (labels.includes("catalog:analytics")) action = "analytics";
+            else if (labels.includes("catalog:add")) action = "add";
+            else if (labels.includes("catalog:update")) action = "update";
+            else if (labels.includes("catalog:remove")) action = "remove";
+            if (!action) {
+              core.setOutput("skip", "true");
+              return;
+            }
+            fs.writeFileSync("/tmp/issue_body.md", issue.body || "", "utf8");
+            core.setOutput("skip", "false");
+            core.setOutput("number", String(num));
+            core.setOutput("author", issue.user.login);
+            core.setOutput("action", action);
+
+      - name: Validate Form & Mutate Catalog
+        id: mutate
+        if: steps.issue.outputs.skip != 'true'
+        env:
+          GITHUB_TOKEN: ${{ steps.bot-token.outputs.token }}
+        run: |
+          set +e
+          python3 script/catalog_intake_helper.py \
+            --action "${{ steps.issue.outputs.action }}" \
+            --author "${{ steps.issue.outputs.author }}" \
+            --body-file /tmp/issue_body.md \
+            --apply > /tmp/intake_result.json
+          CODE=$?
+          set -e
+          cat /tmp/intake_result.json
+          if [ "$CODE" -ne 0 ]; then
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+            python3 script/generate_supported_docs.py
+          fi
+
+      - name: Comment Validation Rejection
+        if: steps.issue.outputs.skip != 'true' && steps.mutate.outputs.valid == 'false'
+        uses: actions/github-script@v9
+        with:
+          github-token: ${{ steps.bot-token.outputs.token }}
+          script: |
+            const fs = require("fs");
+            const result = JSON.parse(fs.readFileSync("/tmp/intake_result.json", "utf8"));
+            const errs = (result.errors || ["Validation failed."]).map((e) => `- ${e}`).join("\n");
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: Number("${{ steps.issue.outputs.number }}"),
+              body: `> [!WARNING]\n> **HA Sentinel Catalog Intake Rejected**\n>\n${errs}\n\nPlease update the issue description to fix the items above; no catalog PR was created.`,
+            });
+
+      - name: Commit & Open Catalog PR
+        if: steps.issue.outputs.skip != 'true' && steps.mutate.outputs.valid == 'true'
+        env:
+          GH_TOKEN: ${{ steps.bot-token.outputs.token }}
+        run: |
+          META=$(cat /tmp/intake_result.json)
+          REPO=$(echo "$META" | python3 -c "import json,sys; print(json.load(sys.stdin)['repository'])")
+          ACTION="${{ steps.issue.outputs.action }}"
+          ISSUE_NUM="${{ steps.issue.outputs.number }}"
+          TYPE=$(echo "$META" | python3 -c "import json,sys; print(json.load(sys.stdin)['type'])")
+          VISIBILITY=$(echo "$META" | python3 -c "import json,sys; print(json.load(sys.stdin)['visibility'])")
+          DOMAIN=$(echo "$META" | python3 -c "import json,sys; print(json.load(sys.stdin)['domain'])")
+          SAFE_SLUG=$(echo "${ACTION}-${REPO}" | tr '[:upper:]/' '[:lower:]-' | sed 's/[^a-z0-9._-]/-/g')
+          BRANCH="catalog/${SAFE_SLUG}-${ISSUE_NUM}"
+
+          git config user.name "faserf-hermes-agent[bot]"
+          git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add catalog/ custom_components/ha_sentinel/catalog_fallback/ SUPPORTED_INTEGRATIONS.md
+          if git diff --cached --quiet; then
+            echo "No catalog changes detected."
+            exit 0
+          fi
+          git commit -m "chore(catalog): ${ACTION} ${REPO} (#${ISSUE_NUM})"
+          git push --force-with-lease origin "$BRANCH"
+
+          PR_LABEL="catalog:${ACTION}"
+          gh label create "$PR_LABEL" --color "0E8A16" --description "HA Sentinel catalog ${ACTION}" 2>/dev/null || true
+
+          EXISTING=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          PR_BODY=$(cat <<EOF
+          Automated HA Sentinel catalog **${ACTION}** PR for \`${REPO}\` (${TYPE}, visibility: \`${VISIBILITY}\`).
+
+          - **Repository:** \`${REPO}\`
+          - **Domain / Slug:** \`${DOMAIN}\`
+          - **Requested by:** @${{ steps.issue.outputs.author }} (ownership verified)
+
+          Closes #${ISSUE_NUM}
+
+          <!-- ha-sentinel:catalog-meta action=${ACTION} type=${TYPE} repo=${REPO} domain=${DOMAIN} visibility=${VISIBILITY} issue=${ISSUE_NUM} -->
+          EOF
+          )
+
+          if [ -n "$EXISTING" ]; then
+            gh pr edit "$EXISTING" --body "$PR_BODY"
+          else
+            PR_URL=$(gh pr create \
+              --title "chore(catalog): ${ACTION} ${REPO}" \
+              --body "$PR_BODY" \
+              --base main \
+              --head "$BRANCH" \
+              --label "$PR_LABEL")
+            gh issue comment "$ISSUE_NUM" --body "Catalog PR opened by \`faserf-hermes-agent[bot]\`: ${PR_URL}"
+          fi

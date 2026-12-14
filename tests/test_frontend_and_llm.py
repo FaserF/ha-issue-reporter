@@ -1,12 +1,12 @@
-"""Tests for Issue Reporter frontend, WebSocket API, and guarded LLM API."""
+"""Tests for HA Sentinel frontend, WebSocket API, and guarded LLM API."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from custom_components.issue_reporter import llm_api, ws_api
-from custom_components.issue_reporter.frontend import (
+from custom_components.ha_sentinel import llm_api, ws_api
+from custom_components.ha_sentinel.frontend import (
     dashboard_bundle,
     panel,
     static_files,
@@ -41,7 +41,7 @@ async def test_panel_and_bundle_lifecycle(hass, tmp_path: Path) -> None:
         "console.log(1)", encoding="utf-8"
     )
     (tmp_path / "dashboard").mkdir(parents=True)
-    (tmp_path / "dashboard" / "issue-reporter.js").write_text(
+    (tmp_path / "dashboard" / "ha-sentinel.js").write_text(
         "console.log(2)", encoding="utf-8"
     )
 
@@ -77,4 +77,4 @@ async def test_ws_api_registration_idempotent(hass) -> None:
     with patch.object(ws_api.websocket_api, "async_register_command") as reg:
         ws_api.async_setup_ws_api(hass)
         ws_api.async_setup_ws_api(hass)
-    assert reg.call_count == 6
+    assert reg.call_count == 7

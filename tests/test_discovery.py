@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from custom_components.issue_reporter.const import (
+from custom_components.ha_sentinel.const import (
     CONF_DRY_RUN,
     CONF_OWNER_ALLOWLIST,
     CONF_OWNER_FILTER_MODE,
@@ -17,7 +17,7 @@ from custom_components.issue_reporter.const import (
     OWNER_FILTER_MANUAL,
     OWNER_FILTER_SELF,
 )
-from custom_components.issue_reporter.discovery import (
+from custom_components.ha_sentinel.discovery import (
     apply_target_policies,
     async_discover_addons,
     async_discover_integrations,
@@ -62,24 +62,22 @@ async def test_discover_integrations_and_addons_separately(
 
     with (
         patch(
-            "custom_components.issue_reporter.discovery.async_get_custom_components",
+            "custom_components.ha_sentinel.discovery.async_get_custom_components",
             return_value=mock_custom_components,
         ),
+        patch("custom_components.ha_sentinel.discovery.is_hassio", return_value=True),
         patch(
-            "custom_components.issue_reporter.discovery.is_hassio", return_value=True
-        ),
-        patch(
-            "custom_components.issue_reporter.discovery.get_supervisor_client",
+            "custom_components.ha_sentinel.discovery.get_supervisor_client",
             return_value=mock_supervisor_client,
         ),
     ):
         integrations = await async_discover_integrations(hass)
         addons = await async_discover_addons(hass, github, include_core=False)
 
-    # Integrations include issue_reporter itself for out-of-the-box self-reporting
+    # Integrations include ha_sentinel itself for out-of-the-box self-reporting
     int_map = {t.target_key: t for t in integrations}
-    assert "integration:issue_reporter" in int_map
-    assert int_map["integration:issue_reporter"].full_repo == "FaserF/ha-issue-reporter"
+    assert "integration:ha_sentinel" in int_map
+    assert int_map["integration:ha_sentinel"].full_repo == "FaserF/ha-sentinel"
     assert int_map["integration:openwrt"].full_repo == "FaserF/ha-openwrt"
     assert int_map["integration:localtuya"].full_repo == "xZetsubou/hass-localtuya"
 
@@ -104,14 +102,12 @@ async def test_apply_target_policies_owner_filtering(
     github.async_get_repo_info = AsyncMock(return_value={"has_issues": True})
     with (
         patch(
-            "custom_components.issue_reporter.discovery.async_get_custom_components",
+            "custom_components.ha_sentinel.discovery.async_get_custom_components",
             return_value=mock_custom_components,
         ),
+        patch("custom_components.ha_sentinel.discovery.is_hassio", return_value=True),
         patch(
-            "custom_components.issue_reporter.discovery.is_hassio", return_value=True
-        ),
-        patch(
-            "custom_components.issue_reporter.discovery.get_supervisor_client",
+            "custom_components.ha_sentinel.discovery.get_supervisor_client",
             return_value=mock_supervisor_client,
         ),
     ):
@@ -139,7 +135,7 @@ async def test_apply_target_policies_owner_filtering(
             CONF_OWNER_FILTER_MODE: OWNER_FILTER_CUSTOM,
             CONF_OWNER_ALLOWLIST: ["FaserF"],
             CONF_TARGET_OVERRIDES: {
-                "integration:localtuya": {"enabled": True},
+                "integration:localtuya": {"enabled": True, "untested_confirmed": True},
                 "integration:openwrt": {"mode": MODE_DRY_RUN},
             },
         },
@@ -155,7 +151,9 @@ async def test_apply_target_policies_owner_filtering(
             CONF_OWNER_FILTER_MODE: OWNER_FILTER_CUSTOM,
             CONF_OWNER_ALLOWLIST: ["FaserF"],
             CONF_REQUIRE_APPROVAL: True,
-            CONF_TARGET_OVERRIDES: {"integration:localtuya": {"enabled": True}},
+            CONF_TARGET_OVERRIDES: {
+                "integration:localtuya": {"enabled": True, "untested_confirmed": True}
+            },
         },
         authenticated_owner="FaserF",
     )

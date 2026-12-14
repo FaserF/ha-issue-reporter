@@ -1,0 +1,56 @@
+name: "📊 Add Automated Analytics Support Request"
+description: "Request official anonymous GitHub-based analytics onboarding & automated discovery PR for an integration you own."
+title: "[Analytics Add]: "
+labels: ["catalog:analytics"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### Automated Anonymous Analytics Onboarding Request
+        **Why is this separate from Integration Support?**
+        HA Sentinel's automated analytics collects **only anonymous default metrics** automatically:
+        1. Number of configured main entities for the integration.
+        2. Anonymous opt-in flag for analytics reporting.
+        3. Anonymous opt-in flag for automated issue reporting.
+
+        Any additional metrics are strictly integration-specific and require a minimal discovery + analytics hook in your integration repository. Once validated, `faserf-hermes-agent` will open a clean, reviewable PR (with **auto-merge OFF**) in your repository.
+
+  - type: input
+    id: repository
+    attributes:
+      label: GitHub Repository
+      description: Enter the repository in `owner/repo` format (e.g., `FaserF/ha-openwrt`).
+      placeholder: "owner/repo"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: visibility
+    attributes:
+      label: Repository Visibility
+      options:
+        - public
+        - private
+      default: 0
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: custom_metrics
+    attributes:
+      label: Integration-Specific Counters
+      options:
+        - label: "Include minimal safe custom counter hook (`configured_entries`) in the generated discovery PR."
+          required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Mandatory Maintainer Confirmations
+      options:
+        - label: "I am the repository owner (`issue author == repository owner`) and authorize `faserf-hermes-agent` to open a non-auto-merged discovery & analytics PR."
+          required: true
+        - label: "I understand automatic analytics collects only anonymous default metrics and that official catalog inclusion waits until I merge the target PR or tick its override checkbox."
+          required: true
+        - label: "I acknowledge the residual risk that masked/redacted data could still leak and I am willing to review and test the generated PR."
+          required: true
