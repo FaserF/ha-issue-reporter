@@ -127,9 +127,13 @@ async def ws_scan_now(
     connection.send_result(msg["id"], {"ok": True})
 
 
-@websocket_api.websocket_command(
-    {"type": "issue_reporter/approve_draft", vol.Required("draft_id"): str}
-)
+_APPROVE_SCHEMA: dict[Any, Any] = {
+    "type": "issue_reporter/approve_draft",
+    vol.Required("draft_id"): str,
+}
+
+
+@websocket_api.websocket_command(_APPROVE_SCHEMA)
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_approve_draft(
@@ -147,9 +151,13 @@ async def ws_approve_draft(
     connection.send_result(msg["id"], res)
 
 
-@websocket_api.websocket_command(
-    {"type": "issue_reporter/dismiss_draft", vol.Required("draft_id"): str}
-)
+_DISMISS_SCHEMA: dict[Any, Any] = {
+    "type": "issue_reporter/dismiss_draft",
+    vol.Required("draft_id"): str,
+}
+
+
+@websocket_api.websocket_command(_DISMISS_SCHEMA)
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_dismiss_draft(
@@ -167,9 +175,13 @@ async def ws_dismiss_draft(
     connection.send_result(msg["id"], {"ok": True})
 
 
-@websocket_api.websocket_command(
-    {"type": "issue_reporter/clear_cooldowns", vol.Optional("target_key"): str}
-)
+_COOLDOWN_SCHEMA: dict[Any, Any] = {
+    "type": "issue_reporter/clear_cooldowns",
+    vol.Optional("target_key"): str,
+}
+
+
+@websocket_api.websocket_command(_COOLDOWN_SCHEMA)
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_clear_cooldowns(
@@ -187,9 +199,13 @@ async def ws_clear_cooldowns(
     connection.send_result(msg["id"], {"ok": True})
 
 
-@websocket_api.websocket_command(
-    {"type": "issue_reporter/update_options", vol.Required("options"): dict}
-)
+_OPTIONS_SCHEMA: dict[Any, Any] = {
+    "type": "issue_reporter/update_options",
+    vol.Required("options"): dict,
+}
+
+
+@websocket_api.websocket_command(_OPTIONS_SCHEMA)
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_update_options(
