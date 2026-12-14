@@ -1,4 +1,4 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, svg } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type {
   EcosystemPair,
@@ -9,6 +9,7 @@ import type {
   SecurityFinding,
   SentinelSnapshot,
 } from "../../shared/types";
+import { haPanelShellStyles, renderHaTopBar } from "./ha-panel-shell";
 
 @customElement("ha-sentinel-panel")
 export class HaSentinelPanel extends LitElement {
@@ -19,33 +20,31 @@ export class HaSentinelPanel extends LitElement {
   @state() private _busy = false;
   @state() private _error = "";
 
-  static styles = css`
-    :host { display: block; min-height: 100vh; background: var(--primary-background-color); color: var(--primary-text-color); font-family: var(--paper-font-body1_-_font-family, sans-serif); }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 20px; }
-    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-    h1 { margin: 0; font-size: 1.4rem; }
+  static styles = [
+    haPanelShellStyles,
+    css`
     h3 { margin: 0 0 10px; font-size: 1rem; }
-    .sub { font-size: 0.82rem; color: var(--secondary-text-color); margin-top: 2px; }
-    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-    button { border: 1px solid var(--divider-color); border-radius: 8px; padding: 7px 13px; cursor: pointer; font: inherit; background: var(--card-background-color); color: var(--primary-text-color); }
-    button.primary { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: transparent; }
-    button.danger { background: var(--error-color, #dc2626); color: #fff; border-color: transparent; }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 18px; }
-    .stat, .card { background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 12px; padding: 14px; }
-    .stat .v { font-size: 1.5rem; font-weight: 700; color: var(--primary-color); }
-    .stat .k { font-size: 0.8rem; color: var(--secondary-text-color); }
+    .sub { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; }
+    button { border: 1px solid var(--border); border-radius: 8px; padding: 7px 13px; cursor: pointer; font: inherit; background: var(--surface); color: var(--primary-text-color); }
+    button.primary { background: var(--accent); color: var(--accent-fg, #fff); border-color: transparent; }
+    button.danger { background: var(--neg); color: #fff; border-color: transparent; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .stat, .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius, 12px); padding: 14px; }
+    .stat .v { font-size: 1.45rem; font-weight: 700; color: var(--accent); }
+    .stat .k { font-size: 0.78rem; color: var(--muted); }
     .list { display: flex; flex-direction: column; gap: 12px; }
-    .meta { font-size: 0.82rem; color: var(--secondary-text-color); margin: 4px 0 8px; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; margin-right: 6px; background: var(--secondary-background-color); }
-    .sev-critical, .sev-high { background: var(--error-color, #dc2626); color: #fff; }
-    .sev-medium { background: var(--warning-color, #f59e0b); color: #111; }
-    pre { white-space: pre-wrap; background: var(--secondary-background-color); padding: 10px; border-radius: 8px; font-size: 0.8rem; max-height: 180px; overflow: auto; }
+    .meta { font-size: 0.82rem; color: var(--muted); margin: 4px 0 8px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; margin-right: 6px; background: var(--surface-2); }
+    .sev-critical, .sev-high { background: var(--neg); color: #fff; }
+    .sev-medium { background: var(--warn); color: #111; }
+    pre { white-space: pre-wrap; background: var(--surface-2); padding: 10px; border-radius: 8px; font-size: 0.8rem; max-height: 180px; overflow: auto; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-    .toggle { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
-    .err { color: var(--error-color, #dc2626); margin-bottom: 12px; }
+    .toggle { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .err { color: var(--neg); margin-bottom: 12px; }
     .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-    a { color: var(--primary-color); }
-  `;
+    a { color: var(--accent); }
+  `,
+  ];
 
   protected updated(changed: Map<string, unknown>): void {
     if (changed.has("hass") && this.hass && !this._snap && !this._busy) {
@@ -182,25 +181,30 @@ export class HaSentinelPanel extends LitElement {
   protected render() {
     const s = this._snap?.stats;
     const findings = this._snap?.security_findings ?? [];
+    const icon = svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 14l-3.5-3.5 1.41-1.41L11 12.17l4.59-4.58L17 9l-6 6z"/></svg>`;
+    const actions = html`
+      <button class="ha-icon-btn" title="Security Scan" aria-label="Security Scan" ?disabled=${this._busy}
+        @click=${() => this._action({ type: "ha_sentinel/run_security_scan" })}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 11h-2V7h2v6zm0 4h-2v-2h2v2z"/></svg>
+      </button>
+      <button class="ha-icon-btn" title="Re-scan" aria-label="Re-scan" ?disabled=${this._busy}
+        @click=${() => this._action({ type: "ha_sentinel/scan_now" })}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+      </button>
+    `;
     return html`
-      <div class="wrap">
-        <header>
-          <div>
-            <h1>HA Sentinel</h1>
-            <div class="sub">
-              Instance: <code>${this._snap?.instance_id || "..."}</code> ·
-              Profiles: ${(this._snap?.profiles ?? []).join(", ") || "default"}
-            </div>
-          </div>
-          <div class="tabs">
-            <button class=${this._tab === "triage" ? "primary" : ""} @click=${() => (this._tab = "triage")}>Triage (${this._snap?.drafts.length ?? 0})</button>
-            <button class=${this._tab === "ecosystem" ? "primary" : ""} @click=${() => (this._tab = "ecosystem")}>Diagnostics & Ecosystem</button>
-            <button class=${this._tab === "security" ? "primary" : ""} @click=${() => (this._tab = "security")}>Security (${findings.length})</button>
-            <button class=${this._tab === "rules" ? "primary" : ""} @click=${() => (this._tab = "rules")}>Rules & Learning</button>
-            <button @click=${() => this._action({ type: "ha_sentinel/scan_now" })} ?disabled=${this._busy}>Re-scan</button>
-            <button @click=${() => this._action({ type: "ha_sentinel/run_security_scan" })} ?disabled=${this._busy}>Security Scan</button>
-          </div>
-        </header>
+      ${renderHaTopBar({ host: this, title: "HA Sentinel", icon, actions })}
+      <nav class="ha-nav-strip" aria-label="HA Sentinel sections">
+        <button class=${this._tab === "triage" ? "active" : ""} @click=${() => (this._tab = "triage")}>Triage (${this._snap?.drafts.length ?? 0})</button>
+        <button class=${this._tab === "ecosystem" ? "active" : ""} @click=${() => (this._tab = "ecosystem")}>Diagnostics &amp; Ecosystem</button>
+        <button class=${this._tab === "security" ? "active" : ""} @click=${() => (this._tab = "security")}>Security (${findings.length})</button>
+        <button class=${this._tab === "rules" ? "active" : ""} @click=${() => (this._tab = "rules")}>Rules &amp; Learning</button>
+      </nav>
+      <div class="ha-content">
+        <div class="sub">
+          Instance: <code>${this._snap?.instance_id || "..."}</code> ·
+          Profiles: ${(this._snap?.profiles ?? []).join(", ") || "default"}
+        </div>
         ${this._error ? html`<div class="err">${this._error}</div>` : ""}
         <div class="stats">
           <div class="stat"><div class="v">${s?.pending_drafts ?? 0}</div><div class="k">Pending Drafts</div></div>
