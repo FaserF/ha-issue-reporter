@@ -81,11 +81,13 @@ jobs:
           fi
           TARGET_OWNER=$(echo "$REPO" | cut -d/ -f1)
           TARGET_REPO=$(echo "$REPO" | cut -d/ -f2)
-          echo "already_opened=false" >> "$GITHUB_OUTPUT"
-          echo "pr_number=${PR_NUM}" >> "$GITHUB_OUTPUT"
-          echo "target_full=${REPO}" >> "$GITHUB_OUTPUT"
-          echo "target_owner=${TARGET_OWNER}" >> "$GITHUB_OUTPUT"
-          echo "target_repo=${TARGET_REPO}" >> "$GITHUB_OUTPUT"
+          {
+            echo "already_opened=false"
+            echo "pr_number=${PR_NUM}"
+            echo "target_full=${REPO}"
+            echo "target_owner=${TARGET_OWNER}"
+            echo "target_repo=${TARGET_REPO}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Generate Target Repo Bot Token
         id: target-token
@@ -128,7 +130,7 @@ jobs:
           cd /tmp/target-repo
           ruff check --fix custom_components/ || true
           ruff format custom_components/ || true
-          python3 -m py_compile $(find custom_components -name '*.py')
+          find custom_components -name '*.py' -print0 | xargs -0 python3 -m py_compile
 
           git config user.name "faserf-hermes-agent[bot]"
           git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
@@ -147,25 +149,28 @@ jobs:
             TARGET_PR_NUM=$(echo "$EXISTING_URL" | cut -d'|' -f1)
             TARGET_PR_URL=$(echo "$EXISTING_URL" | cut -d'|' -f2)
           else
-            BODY=$(cat <<EOF
-          Thank you for onboarding **${TARGET_FULL}** to **HA Sentinel**!
+            BODY=$(cat <<'EOF'
+Thank you for onboarding **__TARGET_FULL__** to **HA Sentinel**!
 
-          ### What This PR Adds
-          - A lightweight, self-contained **HA 2026.12+ `SOURCE_INTEGRATION_DISCOVERY` helper** (\`ha_sentinel_discovery.py\`) with **zero runtime dependency** on HA Sentinel (100% safe no-op if HA Sentinel is not installed).
-          - A minimal, strictly anonymous analytics counter hook (\`configured_entries\`, zero PII/secrets).
-          - A single non-blocking background task call inside \`async_setup_entry\`.
+### What This PR Adds
+- A lightweight, self-contained **HA 2026.12+ `SOURCE_INTEGRATION_DISCOVERY` helper** (`ha_sentinel_discovery.py`) with **zero runtime dependency** on HA Sentinel (100% safe no-op if HA Sentinel is not installed).
+- A minimal, strictly anonymous analytics counter hook (`configured_entries`, zero PII/secrets).
+- A single non-blocking background task call inside `async_setup_entry`.
 
-          ### Next Steps
-          1. Review the changes below (auto-merge is intentionally **disabled** on this PR).
-          2. Merge this PR to automatically unlock official inclusion in \`FaserF/ha-sentinel#${PR_NUM}\`.
-          3. Alternatively, check the box below to unlock immediate inclusion before merging:
+### Next Steps
+1. Review the changes below (auto-merge is intentionally **disabled** on this PR).
+2. Merge this PR to automatically unlock official inclusion in `FaserF/ha-sentinel#__PR_NUM__`.
+3. Alternatively, check the box below to unlock immediate inclusion before merging:
 
-          - [ ] Force immediate official inclusion in HA Sentinel
+- [ ] Force immediate official inclusion in HA Sentinel
 
-          ---
-          *Opened automatically by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent) for [FaserF/ha-sentinel#${PR_NUM}](https://github.com/${{ github.repository }}/pull/${PR_NUM}).*
-          EOF
+---
+*Opened automatically by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent) for [FaserF/ha-sentinel#__PR_NUM__](https://github.com/__GITHUB_REPO__/pull/__PR_NUM__).*
+EOF
             )
+            BODY=${BODY//__TARGET_FULL__/$TARGET_FULL}
+            BODY=${BODY//__PR_NUM__/$PR_NUM}
+            BODY=${BODY//__GITHUB_REPO__/${{ github.repository }}}
             TARGET_PR_URL=$(gh pr create \
               -R "$TARGET_FULL" \
               --title "feat: add optional HA Sentinel discovery & analytics hook" \
