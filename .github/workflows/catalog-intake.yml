@@ -37,17 +37,18 @@ jobs:
         run: |
           python3 - <<'PY'
           import base64, os, re, textwrap
-          k = os.environ["RAW_KEY"].strip()
+          k = os.environ["RAW_KEY"].strip().strip('"').strip("'")
           if "BEGIN" not in k:
               try:
-                  k = base64.b64decode(k).decode("utf-8")
+                  k = base64.b64decode(k).decode("utf-8").strip().strip('"').strip("'")
               except Exception:
                   pass
           k = k.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\r\n", "\n").strip()
-          m = re.match(r"^(-----BEGIN [A-Z0-9 ]+-----)\s*(.*?)\s*(-----END [A-Z0-9 ]+-----)$", k, re.S)
+          m = re.search(r"(-----BEGIN [A-Z0-9 ]+-----)\s*(.*?)\s*(-----END [A-Z0-9 ]+-----)", k, re.S)
           if m:
               body = re.sub(r"\s+", "", m.group(2))
               k = f"{m.group(1)}\n{textwrap.fill(body, 64)}\n{m.group(3)}"
+          print(f"pem_lines={len(k.splitlines())} has_begin={'BEGIN' in k} has_end={'END' in k} matched={bool(m)}")
           for line in k.splitlines():
               if line.strip():
                   print(f"::add-mask::{line}", flush=True)

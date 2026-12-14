@@ -18,12 +18,12 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from custom_components.ha_sentinel.const import CONF_STRICT_ENTROPY_GUARD
-from custom_components.ha_sentinel.dedup import compute_fingerprint
-from custom_components.ha_sentinel.discovery import parse_github_repo
-from custom_components.ha_sentinel.models import LogEvent, TargetInfo
-from custom_components.ha_sentinel.redactor import PrivacyRedactor
-from custom_components.ha_sentinel.security_analyzer import check_manifest_hygiene
+from custom_components.ha_sentinel.const import CONF_STRICT_ENTROPY_GUARD  # noqa: E402
+from custom_components.ha_sentinel.dedup import compute_fingerprint  # noqa: E402
+from custom_components.ha_sentinel.discovery import parse_github_repo  # noqa: E402
+from custom_components.ha_sentinel.models import LogEvent, TargetInfo  # noqa: E402
+from custom_components.ha_sentinel.redactor import PrivacyRedactor  # noqa: E402
+from custom_components.ha_sentinel.security_analyzer import check_manifest_hygiene  # noqa: E402
 
 
 def _gh_get(path: str, token: str | None) -> Any:
