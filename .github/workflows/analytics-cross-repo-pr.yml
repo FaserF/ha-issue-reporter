@@ -151,26 +151,27 @@ jobs:
           else
             export TARGET_FULL PR_NUM
             BODY=$(python3 - <<'PY'
-            import os
+            import os, textwrap
             target = os.environ["TARGET_FULL"]
             pr_num = os.environ["PR_NUM"]
             gh_repo = "${{ github.repository }}"
-            print(f"""Thank you for onboarding **{target}** to **HA Sentinel**!
+            print(textwrap.dedent(f"""\
+              Thank you for onboarding **{target}** to **HA Sentinel**!
 
-### What This PR Adds
-- A lightweight, self-contained **HA 2026.12+ `SOURCE_INTEGRATION_DISCOVERY` helper** (`ha_sentinel_discovery.py`) with **zero runtime dependency** on HA Sentinel (100% safe no-op if HA Sentinel is not installed).
-- A minimal, strictly anonymous analytics counter hook (`configured_entries`, zero PII/secrets).
-- A single non-blocking background task call inside `async_setup_entry`.
+              ### What This PR Adds
+              - A lightweight, self-contained **HA 2026.12+ `SOURCE_INTEGRATION_DISCOVERY` helper** (`ha_sentinel_discovery.py`) with **zero runtime dependency** on HA Sentinel (100% safe no-op if HA Sentinel is not installed).
+              - A minimal, strictly anonymous analytics counter hook (`configured_entries`, zero PII/secrets).
+              - A single non-blocking background task call inside `async_setup_entry`.
 
-### Next Steps
-1. Review the changes below (auto-merge is intentionally **disabled** on this PR).
-2. Merge this PR to automatically unlock official inclusion in `FaserF/ha-sentinel#{pr_num}`.
-3. Alternatively, check the box below to unlock immediate inclusion before merging:
+              ### Next Steps
+              1. Review the changes below (auto-merge is intentionally **disabled** on this PR).
+              2. Merge this PR to automatically unlock official inclusion in `FaserF/ha-sentinel#{pr_num}`.
+              3. Alternatively, check the box below to unlock immediate inclusion before merging:
 
-- [ ] Force immediate official inclusion in HA Sentinel
+              - [ ] Force immediate official inclusion in HA Sentinel
 
----
-*Opened automatically by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent) for [FaserF/ha-sentinel#{pr_num}](https://github.com/{gh_repo}/pull/{pr_num}).*""")
+              ---
+              *Opened automatically by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent) for [FaserF/ha-sentinel#{pr_num}](https://github.com/{gh_repo}/pull/{pr_num}).*"""))
             PY
             )
             TARGET_PR_URL=$(gh pr create \
