@@ -128,38 +128,58 @@ export const haPanelShellStyles = css`
     border: 2px solid var(--app-header-background-color, var(--surface));
   }
 
-  .ha-nav-strip {
-    position: sticky;
-    top: 56px;
-    z-index: 20;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 6px 12px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+  @keyframes ha-spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 
-  .ha-nav-strip::-webkit-scrollbar {
-    display: none;
+  .ha-spin {
+    animation: ha-spin 0.9s linear infinite;
+  }
+
+  /* Adaptive Navigation: fixed bottom bar on mobile (<640px), sticky top strip on >=640px */
+  .ha-nav-strip {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 35;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 2px;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.08);
   }
 
   .ha-nav-strip button {
+    flex: 1 1 0;
+    min-width: 0;
     border: none;
-    border-radius: 999px;
-    padding: 6px 13px;
+    border-radius: 10px;
+    padding: 5px 4px;
     background: transparent;
     color: var(--muted);
     font: inherit;
-    font-size: 0.84rem;
+    font-size: 0.68rem;
     font-weight: 500;
-    white-space: nowrap;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
     cursor: pointer;
-    flex-shrink: 0;
     transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .ha-nav-strip button .ha-nav-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .ha-nav-strip button:hover {
@@ -168,7 +188,7 @@ export const haPanelShellStyles = css`
   }
 
   .ha-nav-strip button.active {
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
     color: var(--accent);
     font-weight: 600;
   }
@@ -176,15 +196,130 @@ export const haPanelShellStyles = css`
   .ha-content {
     max-width: 1240px;
     margin: 0 auto;
-    padding: 14px 12px 40px;
+    padding: 12px 12px calc(82px + env(safe-area-inset-bottom, 0px));
   }
 
-  @media (min-width: 720px) {
+  .ha-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .ha-desktop-only {
+    display: none;
+  }
+
+  .ha-mobile-only {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ha-mobile-row {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  @keyframes ha-shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
+  }
+
+  .ha-skeleton {
+    border-radius: 10px;
+    background: linear-gradient(
+      90deg,
+      var(--surface-2) 25%,
+      color-mix(in srgb, var(--muted) 18%, transparent) 50%,
+      var(--surface-2) 75%
+    );
+    background-size: 200% 100%;
+    animation: ha-shimmer 1.3s ease-in-out infinite;
+  }
+
+  .ha-toast {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--primary-text-color);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+    font-size: 0.85rem;
+  }
+
+  .ha-toast.ok {
+    border-left-color: var(--pos);
+  }
+
+  .ha-toast.err {
+    border-left-color: var(--neg);
+  }
+
+  @media (min-width: 640px) {
+    .ha-nav-strip {
+      position: sticky;
+      top: 56px;
+      bottom: auto;
+      z-index: 20;
+      justify-content: flex-start;
+      gap: 6px;
+      padding: 6px 20px;
+      border-top: none;
+      border-bottom: 1px solid var(--border);
+      box-shadow: none;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .ha-nav-strip::-webkit-scrollbar {
+      display: none;
+    }
+    .ha-nav-strip button {
+      flex: 0 0 auto;
+      flex-direction: row;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.84rem;
+    }
     .ha-content {
       padding: 18px 20px 48px;
     }
-    .ha-nav-strip {
-      padding: 6px 20px;
+    .ha-kpi-grid {
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+    }
+    .ha-desktop-only {
+      display: block;
+    }
+    .ha-mobile-only {
+      display: none;
+    }
+    .ha-toast {
+      left: auto;
+      right: 20px;
+      bottom: 20px;
+      max-width: 420px;
     }
   }
 `;
@@ -277,5 +412,37 @@ export function renderHaTopBar(opts: HaTopBarOptions): TemplateResult {
       </div>
       <div class="ha-topbar-right">${opts.actions ?? nothing}</div>
     </header>
+  `;
+}
+
+export interface HaNavItem<T extends string = string> {
+  id: T;
+  label: string;
+  shortLabel?: string;
+  icon?: TemplateResult;
+}
+
+/** Render adaptive navigation: mobile bottom bar (<640px) + desktop top tab strip. */
+export function renderHaNav<T extends string>(
+  items: ReadonlyArray<HaNavItem<T>>,
+  activeId: T,
+  onSelect: (id: T) => void,
+  ariaLabel = "Panel sections",
+): TemplateResult {
+  return html`
+    <nav class="ha-nav-strip" aria-label=${ariaLabel}>
+      ${items.map(
+        (item) => html`
+          <button
+            class=${activeId === item.id ? "active" : ""}
+            aria-current=${activeId === item.id ? "page" : "false"}
+            @click=${() => onSelect(item.id)}
+          >
+            ${item.icon ?? nothing}
+            <span class="ha-nav-label">${item.shortLabel ?? item.label}</span>
+          </button>
+        `,
+      )}
+    </nav>
   `;
 }
