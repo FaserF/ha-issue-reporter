@@ -149,8 +149,13 @@ jobs:
             TARGET_PR_NUM=$(echo "$EXISTING_URL" | cut -d'|' -f1)
             TARGET_PR_URL=$(echo "$EXISTING_URL" | cut -d'|' -f2)
           else
-            BODY=$(cat <<'EOF'
-Thank you for onboarding **__TARGET_FULL__** to **HA Sentinel**!
+            export TARGET_FULL PR_NUM
+            BODY=$(python3 - <<'PY'
+            import os
+            target = os.environ["TARGET_FULL"]
+            pr_num = os.environ["PR_NUM"]
+            gh_repo = "${{ github.repository }}"
+            print(f"""Thank you for onboarding **{target}** to **HA Sentinel**!
 
 ### What This PR Adds
 - A lightweight, self-contained **HA 2026.12+ `SOURCE_INTEGRATION_DISCOVERY` helper** (`ha_sentinel_discovery.py`) with **zero runtime dependency** on HA Sentinel (100% safe no-op if HA Sentinel is not installed).
@@ -159,18 +164,15 @@ Thank you for onboarding **__TARGET_FULL__** to **HA Sentinel**!
 
 ### Next Steps
 1. Review the changes below (auto-merge is intentionally **disabled** on this PR).
-2. Merge this PR to automatically unlock official inclusion in `FaserF/ha-sentinel#__PR_NUM__`.
+2. Merge this PR to automatically unlock official inclusion in `FaserF/ha-sentinel#{pr_num}`.
 3. Alternatively, check the box below to unlock immediate inclusion before merging:
 
 - [ ] Force immediate official inclusion in HA Sentinel
 
 ---
-*Opened automatically by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent) for [FaserF/ha-sentinel#__PR_NUM__](https://github.com/__GITHUB_REPO__/pull/__PR_NUM__).*
-EOF
+*Opened automatically by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent) for [FaserF/ha-sentinel#{pr_num}](https://github.com/{gh_repo}/pull/{pr_num}).*""")
+            PY
             )
-            BODY=${BODY//__TARGET_FULL__/$TARGET_FULL}
-            BODY=${BODY//__PR_NUM__/$PR_NUM}
-            BODY=${BODY//__GITHUB_REPO__/${{ github.repository }}}
             TARGET_PR_URL=$(gh pr create \
               -R "$TARGET_FULL" \
               --title "feat: add optional HA Sentinel discovery & analytics hook" \

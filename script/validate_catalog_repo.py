@@ -8,6 +8,7 @@ import base64
 import json
 import os
 import sys
+import types
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -17,6 +18,47 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
+
+
+def _install_ha_stubs() -> None:
+    """Install lightweight Home Assistant stubs when running outside HA."""
+    pkg = types.ModuleType("custom_components")
+    pkg.__path__ = [str(REPO_ROOT / "custom_components")]
+    sys.modules.setdefault("custom_components", pkg)
+
+    ha_pkg = types.ModuleType("custom_components.ha_sentinel")
+    ha_pkg.__path__ = [str(REPO_ROOT / "custom_components" / "ha_sentinel")]
+    sys.modules.setdefault("custom_components.ha_sentinel", ha_pkg)
+
+    try:
+        import homeassistant  # noqa: F401
+
+        return
+    except ImportError:
+        pass
+
+    for name in (
+        "homeassistant",
+        "homeassistant.core",
+        "homeassistant.loader",
+        "homeassistant.helpers",
+        "homeassistant.helpers.hassio",
+        "homeassistant.components",
+        "homeassistant.components.hassio",
+    ):
+        sys.modules.setdefault(name, types.ModuleType(name))
+
+    sys.modules["homeassistant.core"].HomeAssistant = object  # type: ignore[attr-defined]
+    sys.modules["homeassistant.loader"].async_get_custom_components = (
+        lambda *_a, **_kw: None
+    )  # type: ignore[attr-defined]
+    sys.modules["homeassistant.helpers.hassio"].is_hassio = lambda *_a, **_kw: False  # type: ignore[attr-defined]
+    sys.modules["homeassistant.components.hassio"].get_supervisor_client = (
+        lambda *_a, **_kw: None
+    )  # type: ignore[attr-defined]
+
+
+_install_ha_stubs()
 
 from custom_components.ha_sentinel.const import CONF_STRICT_ENTROPY_GUARD  # noqa: E402
 from custom_components.ha_sentinel.dedup import compute_fingerprint  # noqa: E402
@@ -79,8 +121,7 @@ def _run_simulated_error_and_redaction_check(
 
     redactor = PrivacyRedactor({CONF_STRICT_ENTROPY_GUARD: True})
     redactor.set_public_targets([target], owner=owner)
-    redactor._harvested_literals.add(fake_secret)
-    redactor._harvested_literals.add(fake_host)
+    redactor.register_harvested_literals((fake_secret, fake_host))
 
     sample_events = [
         LogEvent(

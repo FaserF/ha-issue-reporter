@@ -329,9 +329,13 @@ class PrivacyRedactor:
                 if len(b64) >= 12:
                     expanded.add(b64)
 
-        self._harvested_literals = {
+        return self.register_harvested_literals(
             lit for lit in expanded if lit.lower() not in public_lower
-        }
+        )
+
+    def register_harvested_literals(self, literals: Iterable[str]) -> int:
+        """Register pre-harvested secret literals and compile the Layer 1 matcher."""
+        self._harvested_literals = {lit for lit in literals if len(lit) >= 4}
         if self._harvested_literals:
             ordered = sorted(self._harvested_literals, key=len, reverse=True)
             self._harvested_pattern = re.compile(
