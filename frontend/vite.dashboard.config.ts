@@ -16,7 +16,7 @@ export default defineConfig({
     }
   },
   plugins: [
-    compression({ algorithms: ["gzip"], exclude: [/\.(br|gz)$/] }),
-    compression({ algorithms: ["brotliCompress"], exclude: [/\.(br|gz)$/] })
+    compression({ algorithm: "gzip", exclude: [/\.(br|gz)$/] }),
+    compression({ algorithm: "brotliCompress", exclude: [/\.(br|gz)$/] })
   ]
 });
