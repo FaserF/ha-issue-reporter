@@ -150,6 +150,7 @@ jobs:
             TARGET_PR_URL=$(echo "$EXISTING_URL" | cut -d'|' -f2)
           else
             export TARGET_FULL PR_NUM
+            # shellcheck disable=SC2016
             GH_REPO="${{ github.repository }}" python3 -c 'import os; t=os.environ["TARGET_FULL"]; p=os.environ["PR_NUM"]; r=os.environ["GH_REPO"]; open("/tmp/pr_body.md","w").write(f"Thank you for onboarding **{t}** to **HA Sentinel**!\n\n### What This PR Adds\n- A lightweight, self-contained **HA 2026.12+ `SOURCE_INTEGRATION_DISCOVERY` helper** (`ha_sentinel_discovery.py`) with **zero runtime dependency** on HA Sentinel (100% safe no-op if HA Sentinel is not installed).\n- A minimal, strictly anonymous analytics counter hook (`configured_entries`, zero PII/secrets).\n- A single non-blocking background task call inside `async_setup_entry`.\n\n### Next Steps\n1. Review the changes below (auto-merge is intentionally **disabled** on this PR).\n2. Merge this PR to automatically unlock official inclusion in `FaserF/ha-sentinel#{p}`.\n3. Alternatively, check the box below to unlock immediate inclusion before merging:\n\n- [ ] Force immediate official inclusion in HA Sentinel\n\n---\n*Opened automatically by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent) for [FaserF/ha-sentinel#{p}](https://github.com/{r}/pull/{p}).*\n")'
             TARGET_PR_URL=$(gh pr create \
               -R "$TARGET_FULL" \
