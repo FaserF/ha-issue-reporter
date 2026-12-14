@@ -2,6 +2,7 @@
   "domain": "issue_reporter",
   "name": "Issue Reporter",
   "after_dependencies": [
+    "frontend",
     "hassio"
   ],
   "categories": [
