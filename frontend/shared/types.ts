@@ -32,6 +32,36 @@ export interface SecurityFinding {
   fixed_version: string;
 }
 
+export interface LocalHint {
+  category: string;
+  target_key: string;
+  hint: string;
+  sample: string;
+  at: string;
+}
+
+export interface EcosystemPair {
+  integration: string;
+  integration_name: string;
+  integration_version: string;
+  companions: Array<{
+    target_key: string;
+    name: string;
+    version: string;
+    channel: string;
+  }>;
+}
+
+export interface LearnedRule {
+  signature: string;
+  target_key: string;
+  sample_message: string;
+  dismissals: number;
+  invalid_closes: number;
+  suppressed: boolean;
+  updated_at: string;
+}
+
 export interface SentinelSnapshot {
   instance_id: string;
   profiles: string[];
@@ -47,6 +77,10 @@ export interface SentinelSnapshot {
   };
   drafts: PendingDraft[];
   security_findings: SecurityFinding[];
+  classification_counts?: Record<string, number>;
+  local_hints?: LocalHint[];
+  ecosystem_pairs?: EcosystemPair[];
+  learned_rules?: LearnedRule[];
   options: {
     dry_run: boolean;
     require_approval: boolean;

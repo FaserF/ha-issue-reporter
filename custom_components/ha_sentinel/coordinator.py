@@ -47,6 +47,7 @@ from .event_pipeline import (
 from .filters import ErrorFilter
 from .github_client import GitHubClient
 from .instance_id import async_get_sentinel_instance_id
+from .learning import AdaptiveLearningEngine
 from .log_monitor import (
     IntegrationLogHandler,
     async_fetch_core_logs,
@@ -97,6 +98,7 @@ class HaSentinelCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.error_filter = ErrorFilter(self.config)
         self.template_engine = IssueTemplateEngine(self.github)
         self.store = ReporterStateStore(hass, self.config)
+        self.learning = AdaptiveLearningEngine(self.store.learned_rules)
         self.analytics = GitHubAnalyticsReporter(
             session, self.auth, self.catalog, self.store
         )
@@ -554,6 +556,7 @@ class HaSentinelCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if draft is not None:
             self.store.dismissed_fps.add(draft.fingerprint)
             self.store.set_cooldown(draft.fingerprint)
+            self.learning.record_dismissal(draft.target_key, draft.title)
         await self.store.async_save()
         self.async_set_updated_data(self._build_snapshot())
 

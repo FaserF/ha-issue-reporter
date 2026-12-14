@@ -35,6 +35,7 @@ from .const import (
     STORAGE_KEY,
     STORAGE_VERSION,
 )
+from .learning import LearnedRule
 from .models import PendingDraft, QueuedSubmission, ReporterStats, TrackedIssue
 
 
@@ -70,7 +71,39 @@ class ReporterStateStore:
         self.opt_in_decisions: dict[str, dict[str, Any]] = {}
         self.tracked_issues: dict[str, TrackedIssue] = {}
         self.analytics_last_sent: dict[str, str] = {}
+        self.learned_rules: dict[str, LearnedRule] = {}
+        self.classification_counts: dict[str, int] = {}
+        self.local_hints: list[dict[str, str]] = []
         self.dirty = False
+
+    def record_classification(
+        self,
+        category: str,
+        *,
+        target_key: str = "",
+        hint: str = "",
+        sample: str = "",
+    ) -> None:
+        """Increment classification counters and store recent actionable local hints."""
+        self.classification_counts[category] = (
+            self.classification_counts.get(category, 0) + 1
+        )
+        if hint:
+            entry = {
+                "category": category,
+                "target_key": target_key,
+                "hint": hint,
+                "sample": sample[:140],
+                "at": datetime.now(UTC).isoformat(),
+            }
+            self.local_hints = [
+                h
+                for h in self.local_hints
+                if h.get("hint") != hint or h.get("target_key") != target_key
+            ]
+            self.local_hints.append(entry)
+            self.local_hints = self.local_hints[-20:]
+        self.dirty = True
 
     def record_opt_in_decision(
         self,
@@ -402,6 +435,19 @@ class ReporterStateStore:
         self.analytics_last_sent = {
             str(k): str(v) for k, v in (data.get("analytics_last_sent") or {}).items()
         }
+        self.classification_counts = {
+            str(k): int(v) for k, v in (data.get("classification_counts") or {}).items()
+        }
+        self.local_hints = [
+            {str(lk): str(lv) for lk, lv in h.items()}
+            for h in (data.get("local_hints") or [])
+            if isinstance(h, dict)
+        ][-20:]
+        for r_key, r_raw in (data.get("learned_rules") or {}).items():
+            try:
+                self.learned_rules[str(r_key)] = LearnedRule.from_dict(r_raw)
+            except Exception as err:
+                LOGGER.debug("Skipping invalid stored learned rule: %s", err)
         for t_key, t_raw in (data.get("tracked_issues") or {}).items():
             try:
                 self.tracked_issues[str(t_key)] = TrackedIssue.from_dict(t_raw)
@@ -453,6 +499,9 @@ class ReporterStateStore:
             "target_paused_until": self.target_paused_until,
             "opt_in_decisions": self.opt_in_decisions,
             "analytics_last_sent": self.analytics_last_sent,
+            "classification_counts": self.classification_counts,
+            "local_hints": self.local_hints[-20:],
+            "learned_rules": {k: v.to_dict() for k, v in self.learned_rules.items()},
             "tracked_issues": {k: v.to_dict() for k, v in self.tracked_issues.items()},
             "retry_queue": {k: v.to_dict() for k, v in self.retry_queue.items()},
             "pending_drafts": {k: v.to_dict() for k, v in self.pending_drafts.items()},

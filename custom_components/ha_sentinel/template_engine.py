@@ -80,9 +80,23 @@ def _build_concise_summary(message: str, exc_type: str) -> str:
     return summary[:88].rstrip(" .:-")
 
 
-def _select_bug_template(raw_templates: list[dict[str, str]]) -> dict[str, Any] | None:
+def _select_bug_template(
+    raw_templates: list[dict[str, str]], *, target_kind: str = "integration"
+) -> dict[str, Any] | None:
     """Select and parse the most appropriate bug report YAML or Markdown template."""
-    for tmpl in raw_templates:
+    ordered = sorted(
+        raw_templates,
+        key=lambda t: (
+            0
+            if (
+                (target_kind == TARGET_ADDON and "addon" in t["name"].lower())
+                or (target_kind != TARGET_ADDON and "addon" not in t["name"].lower())
+            )
+            else 1,
+            t["name"].lower(),
+        ),
+    )
+    for tmpl in ordered:
         name = tmpl["name"].lower()
         if not name.endswith((".yml", ".yaml")):
             continue
@@ -96,7 +110,7 @@ def _select_bug_template(raw_templates: list[dict[str, str]]) -> dict[str, Any] 
         if isinstance(parsed, dict) and isinstance(parsed.get("body"), list):
             return {"kind": "yaml_form", "path": tmpl["path"], "data": parsed}
 
-    for tmpl in raw_templates:
+    for tmpl in ordered:
         name = tmpl["name"].lower()
         if name.endswith(".md") and "feature" not in name:
             return {
@@ -335,6 +349,8 @@ class IssueTemplateEngine:
         last_seen: str,
         regression_of: int | None = None,
         instance_id: str = "",
+        ecosystem_context: dict[str, Any] | None = None,
+        classification_category: str = "",
     ) -> RenderedIssue:
         """Render title, labels, and Markdown body matching target repo's issue form."""
         owner = target.repo_owner or ""
@@ -375,8 +391,14 @@ class IssueTemplateEngine:
             f"- Home Assistant Core: `{HA_VERSION}` ({ha_install_type})",
             f"- Python: `{platform.python_version()}`",
             f"- Target identifier: `{target.identifier}`",
+            *(
+                [f"- Root-Cause Classification: `{classification_category}`"]
+                if classification_category
+                else []
+            ),
             *([f"- Sentinel Instance ID: `{instance_id}`"] if instance_id else []),
             *ha_ctx.get("extra_diagnostic_bullets", []),
+            *(ecosystem_context.get("bullets", []) if ecosystem_context else []),
         ]
 
         ctx: dict[str, Any] = {
@@ -410,7 +432,7 @@ class IssueTemplateEngine:
         }
 
         raw_templates = await self._github.async_fetch_bug_templates(owner, repo)
-        selected = _select_bug_template(raw_templates)
+        selected = _select_bug_template(raw_templates, target_kind=target.kind)
 
         concise = _build_concise_summary(sanitized_message, event.exception_type)
         labels: list[str] = ["bug"]
@@ -450,6 +472,12 @@ class IssueTemplateEngine:
                     f"### Environment\n\n{ctx['additional_context']}",
                     f"### Sanitized Logs\n\n```text\n{logs_block}\n```",
                 ]
+            )
+
+        eco_excerpt = str((ecosystem_context or {}).get("log_excerpt") or "").strip()
+        if eco_excerpt:
+            body_sections.append(
+                f"### Correlated Companion Service Logs\n\n```text\n{eco_excerpt}\n```"
             )
 
         monorepo_prefix = f"[{target.short_name}] " if target.is_monorepo else ""

@@ -17,6 +17,7 @@ from .const import (
     CONF_STRICT_ENTROPY_GUARD,
     DOMAIN,
 )
+from .ecosystem import build_ecosystem_pairs
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -49,6 +50,8 @@ def async_setup_ws_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_dismiss_draft)
     websocket_api.async_register_command(hass, ws_clear_cooldowns)
     websocket_api.async_register_command(hass, ws_update_options)
+    websocket_api.async_register_command(hass, ws_delete_learned_rule)
+    websocket_api.async_register_command(hass, ws_reset_learning)
     hass.data[DATA_WS_REGISTERED] = True
 
 
@@ -108,6 +111,10 @@ async def ws_snapshot(
             "security_findings": [
                 f.to_dict() for f in coord.security_analyzer.findings[:50]
             ],
+            "classification_counts": dict(coord.store.classification_counts),
+            "local_hints": list(coord.store.local_hints[-15:]),
+            "ecosystem_pairs": build_ecosystem_pairs(coord.targets),
+            "learned_rules": [r.to_dict() for r in coord.learning.rules.values()],
             "options": {
                 "dry_run": bool(opts.get(CONF_DRY_RUN, False)),
                 "require_approval": bool(opts.get(CONF_REQUIRE_APPROVAL, False)),
@@ -261,3 +268,48 @@ async def ws_update_options(
     updates = {k: v for k, v in msg["options"].items() if k in allowed}
     hass.config_entries.async_update_entry(entry, options={**entry.options, **updates})
     connection.send_result(msg["id"], {"ok": True, "updated": list(updates)})
+
+
+_DELETE_RULE_SCHEMA: dict[Any, Any] = {
+    "type": "ha_sentinel/delete_learned_rule",
+    vol.Required("signature"): str,
+}
+
+
+@websocket_api.websocket_command(_DELETE_RULE_SCHEMA)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_delete_learned_rule(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Delete a specific adaptive learned suppression rule."""
+    found = _get_coordinator(hass)
+    if found is None:
+        connection.send_error(msg["id"], "not_ready", "HA Sentinel is not loaded")
+        return
+    _, coord = found
+    deleted = coord.learning.delete_rule(msg["signature"])
+    if deleted:
+        await coord.store.async_save()
+    connection.send_result(msg["id"], {"ok": deleted})
+
+
+@websocket_api.websocket_command({"type": "ha_sentinel/reset_learning"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_reset_learning(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Clear all adaptive learned rules."""
+    found = _get_coordinator(hass)
+    if found is None:
+        connection.send_error(msg["id"], "not_ready", "HA Sentinel is not loaded")
+        return
+    _, coord = found
+    coord.learning.clear_all()
+    await coord.store.async_save()
+    connection.send_result(msg["id"], {"ok": True})

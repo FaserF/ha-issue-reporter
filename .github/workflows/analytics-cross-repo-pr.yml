@@ -25,12 +25,36 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       contains(github.event.pull_request.labels.*.name, 'catalog:analytics')
     steps:
+      - name: Normalize Bot Private Key
+        id: norm-key
+        env:
+          RAW_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import base64, os
+          k = os.environ["RAW_KEY"].strip()
+          if "BEGIN" not in k:
+              try:
+                  k = base64.b64decode(k).decode("utf-8")
+              except Exception:
+                  pass
+          k = k.replace("\r\n", "
+").replace("\n", "
+")
+          for line in k.splitlines():
+              if line.strip():
+                  print(f"::add-mask::{line}", flush=True)
+          print("pem<<__HERMES_PEM_EOF__")
+          print(k)
+          print("__HERMES_PEM_EOF__")
+          PY
+
       - name: Generate Bot Token (ha-sentinel)
         id: sentinel-token
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          private-key: ${{ steps.norm-key.outputs.pem }}
 
       - name: Checkout HA Sentinel
         uses: actions/checkout@v7
@@ -68,7 +92,7 @@ jobs:
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          private-key: ${{ steps.norm-key.outputs.pem }}
           owner: ${{ steps.meta.outputs.target_owner }}
           repositories: ${{ steps.meta.outputs.target_repo }}
 

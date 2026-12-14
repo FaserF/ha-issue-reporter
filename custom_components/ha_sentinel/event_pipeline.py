@@ -6,6 +6,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+from .classifier import CATEGORY_CODE_BUG, CATEGORY_LEARNED_SUPPRESSED
 from .const import (
     CONF_ALLOW_DEV_EDGE,
     CONF_DRAFT_NOTIFY_SERVICE,
@@ -30,6 +31,7 @@ from .dedup import (
     compute_fingerprint,
     is_target_outdated,
 )
+from .ecosystem import async_collect_ecosystem_context
 from .github_types import GitHubNetworkError, GitHubRateLimitError
 from .log_monitor import IN_REPORTER_PIPELINE
 from .models import LogEvent, PendingDraft, TargetInfo
@@ -82,8 +84,24 @@ async def _async_process_event_inner(
         coord.stats.rate_limited_suppressed += 1
         return "flood_paused"
 
-    ignored, _ = coord.error_filter.should_ignore(event)
-    if ignored:
+    learned = coord.learning.is_suppressed(event)
+    if learned is not None:
+        coord.store.record_classification(
+            CATEGORY_LEARNED_SUPPRESSED,
+            target_key=target.target_key,
+            sample=event.message,
+        )
+        coord.stats.filtered_local += 1
+        return "filtered"
+
+    classification = coord.error_filter.classify(event)
+    coord.store.record_classification(
+        classification.category,
+        target_key=target.target_key,
+        hint=classification.local_action_hint,
+        sample=event.message,
+    )
+    if not classification.should_report_github:
         coord.stats.filtered_local += 1
         coord.store.dirty = True
         return "filtered"
@@ -117,7 +135,13 @@ async def _async_process_event_inner(
     coord._in_flight_fps.add(fp)
     try:
         return await _async_process_unique_event(
-            coord, target, sanitized_event, msg_res.text, tb_res.text, fp
+            coord,
+            target,
+            sanitized_event,
+            msg_res.text,
+            tb_res.text,
+            fp,
+            classification_category=classification.category,
         )
     finally:
         coord._in_flight_fps.discard(fp)
@@ -130,6 +154,8 @@ async def _async_process_unique_event(
     sanitized_msg: str,
     sanitized_tb: str,
     fp: str,
+    *,
+    classification_category: str = CATEGORY_CODE_BUG,
 ) -> str:
     """Process a non-duplicate event through thresholds, dedup, guard, and routing."""
     assert target.full_repo is not None
@@ -219,6 +245,13 @@ async def _async_process_unique_event(
             issue_url=dup.issue_url or "",
         )
 
+    eco_ctx = (
+        await async_collect_ecosystem_context(
+            coord.hass, target, coord.targets, coord.redactor
+        )
+        if target.diagnostic_reporting
+        else {}
+    )
     rendered = await coord.template_engine.async_render_issue(
         coord.hass,
         target,
@@ -231,6 +264,8 @@ async def _async_process_unique_event(
         last_seen=last_seen,
         regression_of=dup.issue_number if dup.action == "regression_new" else None,
         instance_id=coord.instance_id,
+        ecosystem_context=eco_ctx,
+        classification_category=classification_category,
     )
 
     rendered.title, rendered.body = coord.redactor.redact_rendered_issue(
@@ -306,6 +341,17 @@ async def async_check_resolved_issues(coord: HaSentinelCoordinator) -> None:
             if gh_issue and str(gh_issue.get("state") or "").lower() == "closed":
                 tracked_obj.resolved_notified = True  # type: ignore[attr-defined]
                 coord.store.dirty = True
+                issue_labels = [
+                    str(lbl.get("name") or "")
+                    for lbl in (gh_issue.get("labels") or [])
+                    if isinstance(lbl, dict)
+                ]
+                coord.learning.record_github_outcome(
+                    target.target_key,
+                    str(gh_issue.get("title") or getattr(tracked_obj, "title", "")),
+                    state_reason=str(gh_issue.get("state_reason") or ""),
+                    labels=issue_labels,
+                )
                 await async_notify_issue_resolved(
                     coord.hass,
                     repo=full_repo,

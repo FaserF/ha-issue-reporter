@@ -168,29 +168,43 @@ class ErrorFilter:
                     ov.ignore_patterns
                 )
 
-    def should_ignore(self, event: LogEvent) -> tuple[bool, str | None]:
-        """Return (True, reason) if event matches an ignored local/transient category."""
+    def classify(self, event: LogEvent) -> Any:
+        """Return structured ClassificationResult for an event (custom rules + classifier)."""
+        from .classifier import (
+            CATEGORY_LEARNED_SUPPRESSED,
+            ClassificationResult,
+            classify_log_event,
+        )
+
         haystack = f"{event.exception_type}\n{event.message}\n{event.traceback}"
-
-        if self._ignore_network and any(p.search(haystack) for p in NETWORK_PATTERNS):
-            return True, "local_network_error"
-        if self._ignore_auth and any(p.search(haystack) for p in AUTH_PATTERNS):
-            return True, "local_auth_error"
-        if self._ignore_rate_limit and any(
-            p.search(haystack) for p in RATE_LIMIT_PATTERNS
-        ):
-            return True, "rate_limit_error"
-        if self._ignore_lifecycle and any(
-            p.search(haystack) for p in LIFECYCLE_PATTERNS
-        ):
-            return True, "lifecycle_error"
-
         for pat in self._custom_patterns:
             if pat.search(haystack):
-                return True, "custom_ignore_pattern"
-
+                return ClassificationResult(
+                    category=CATEGORY_LEARNED_SUPPRESSED,
+                    confidence=1.0,
+                    reason="custom_ignore_pattern",
+                    should_report_github=False,
+                )
         for pat in self._per_target_patterns.get(event.target_key, ()):
             if pat.search(haystack):
-                return True, "target_ignore_pattern"
+                return ClassificationResult(
+                    category=CATEGORY_LEARNED_SUPPRESSED,
+                    confidence=1.0,
+                    reason="target_ignore_pattern",
+                    should_report_github=False,
+                )
 
+        return classify_log_event(
+            event,
+            ignore_network=self._ignore_network,
+            ignore_auth=self._ignore_auth,
+            ignore_rate_limit=self._ignore_rate_limit,
+            ignore_lifecycle=self._ignore_lifecycle,
+        )
+
+    def should_ignore(self, event: LogEvent) -> tuple[bool, str | None]:
+        """Return (True, reason) if event matches an ignored local/transient category."""
+        res = self.classify(event)
+        if not res.should_report_github:
+            return True, str(res.reason)
         return False, None

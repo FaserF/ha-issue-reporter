@@ -79,8 +79,8 @@ def _run_simulated_error_and_redaction_check(
 
     redactor = PrivacyRedactor({CONF_STRICT_ENTROPY_GUARD: True})
     redactor.set_public_targets([target], owner=owner)
-    redactor._harvested_secrets.add(fake_secret)
-    redactor._harvested_secrets.add(fake_host)
+    redactor._harvested_literals.add(fake_secret)
+    redactor._harvested_literals.add(fake_host)
 
     sample_events = [
         LogEvent(

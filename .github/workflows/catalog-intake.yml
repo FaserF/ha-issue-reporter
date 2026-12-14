@@ -30,12 +30,36 @@ jobs:
       contains(github.event.issue.labels.*.name, 'catalog:update') ||
       contains(github.event.issue.labels.*.name, 'catalog:remove')
     steps:
+      - name: Normalize Bot Private Key
+        id: norm-key
+        env:
+          RAW_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import base64, os
+          k = os.environ["RAW_KEY"].strip()
+          if "BEGIN" not in k:
+              try:
+                  k = base64.b64decode(k).decode("utf-8")
+              except Exception:
+                  pass
+          k = k.replace("\r\n", "
+").replace("\n", "
+")
+          for line in k.splitlines():
+              if line.strip():
+                  print(f"::add-mask::{line}", flush=True)
+          print("pem<<__HERMES_PEM_EOF__")
+          print(k)
+          print("__HERMES_PEM_EOF__")
+          PY
+
       - name: Generate Bot Token (faserf-hermes-agent)
         id: bot-token
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          private-key: ${{ steps.norm-key.outputs.pem }}
 
       - name: Checkout HA Sentinel
         uses: actions/checkout@v7
