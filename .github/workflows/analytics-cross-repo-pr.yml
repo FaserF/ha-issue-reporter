@@ -31,14 +31,18 @@ jobs:
           RAW_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
         run: |
           python3 - <<'PY'
-          import base64, os
+          import base64, os, re, textwrap
           k = os.environ["RAW_KEY"].strip()
           if "BEGIN" not in k:
               try:
                   k = base64.b64decode(k).decode("utf-8")
               except Exception:
                   pass
-          k = k.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\r\n", "\n")
+          k = k.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\r\n", "\n").strip()
+          m = re.match(r"^(-----BEGIN [A-Z0-9 ]+-----)\s*(.*?)\s*(-----END [A-Z0-9 ]+-----)$", k, re.S)
+          if m:
+              body = re.sub(r"\s+", "", m.group(2))
+              k = f"{m.group(1)}\n{textwrap.fill(body, 64)}\n{m.group(3)}"
           for line in k.splitlines():
               if line.strip():
                   print(f"::add-mask::{line}", flush=True)

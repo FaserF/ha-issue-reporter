@@ -5,12 +5,14 @@ HA Sentinel is built privacy-first. No error report, diagnostic snippet, or anal
 ## 1. What Data Is Collected
 
 ### Automated Error & Diagnostic Reporting (Opt-In)
+
 - **Log excerpt & sanitized traceback** for the opted-in integration or Supervisor add-on.
 - **Environment versions:** Home Assistant Core version, installation type (OS / Container / Supervised / Core), Python version, and the integration/add-on version.
 - **Optional Diagnostic Context (configurable per repo):** Non-secret device model, firmware/software version, or setup mode (e.g. `ubus`, `SSH`, `Home Assistant Add-on`) when diagnostic reporting is enabled.
 - **Persistent Sentinel Instance ID:** A short, deterministic, hashed identifier (e.g. `ha-4f9a-c21e`) derived via SHA-256 from Home Assistant's core instance UUID. Your raw Home Assistant UUID is never transmitted.
 
 ### Automated Anonymous Data Analytics (Separate Opt-In)
+
 - **Main entities count:** Number of active primary entities configured for the opted-in integration.
 - **Analytics opt-in flag:** `true`.
 - **Auto-issue opt-in flag:** `true` or `false`.

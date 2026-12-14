@@ -46,7 +46,9 @@
 ## GitHub Authentication Setup
 
 ### 1. GitHub OAuth Device Flow (Default — Public Repositories)
+
 HA Sentinel ships with a pre-configured public GitHub OAuth App Client ID (`Ov23liE95Rkax0xQLKIe`) using RFC 8628 Device Flow (no client secret, no central relay server).
+
 - Select **GitHub OAuth Device Flow** during setup, open the displayed GitHub URL, and enter the one-time user code.
 - **Want to use your own OAuth App?**
   1. Go to **GitHub -> Settings -> Developer settings -> OAuth Apps -> New OAuth App**.
@@ -54,7 +56,9 @@ HA Sentinel ships with a pre-configured public GitHub OAuth App Client ID (`Ov23
   3. Copy the public **Client ID** (do not generate a client secret) and enter it in HA Sentinel's Device Flow step.
 
 ### 2. Personal Access Token (PAT) & GitHub App (Private Repositories & Developers)
+
 Private repositories are supported **only for repositories you own**:
+
 - **Fine-grained PAT:** Grant `Issues: Read and write` and `Metadata: Read-only` on the repositories you own.
 - **Classic PAT:** Grant `repo` scope (or `public_repo` for public repositories only).
 - **GitHub App (PEM):** Configure App ID, Installation ID (auto-detected if omitted), and private key PEM for bot-attributed reporting.
@@ -88,11 +92,13 @@ Private repositories are supported **only for repositories you own**:
 ## Installation
 
 ### Via Home Assistant Marketplace (fka HACS) (Recommended)
+
 1. Open Home Assistant Marketplace (fka HACS) -> **Integrations** -> 3-dot menu -> **Custom repositories**.
 2. Add `https://github.com/FaserF/ha-sentinel` with category **Integration**.
 3. Install **HA Sentinel** and restart Home Assistant.
 
 ### Manual Installation
+
 1. Download `ha_sentinel.zip` from [Releases](https://github.com/FaserF/ha-sentinel/releases).
 2. Extract into `<config>/custom_components/ha_sentinel/`.
 3. Restart Home Assistant.
