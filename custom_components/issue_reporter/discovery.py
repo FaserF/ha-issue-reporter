@@ -300,3 +300,57 @@ def apply_target_policies(
         result[target.target_key] = target
 
     return result
+
+
+async def async_resolve_renamed_repos(
+    targets: dict[str, TargetInfo],
+    github_client: GitHubClient,
+    config: dict[str, Any],
+    authenticated_owner: str | None,
+) -> dict[str, tuple[str, str]]:
+    """Resolve GitHub 301-renamed/transferred repositories to their canonical owner/repo.
+
+    Returns a mapping of target_key -> (old_full_repo, new_full_repo) for any target
+    whose canonical GitHub repository name changed.
+    """
+    filter_mode = str(config.get(CONF_OWNER_FILTER_MODE, OWNER_FILTER_SELF))
+    allowlist = set(normalize_owner_list(config.get(CONF_OWNER_ALLOWLIST)))
+    if filter_mode == OWNER_FILTER_SELF and authenticated_owner:
+        allowlist = {authenticated_owner.strip().lower()}
+    elif filter_mode == OWNER_FILTER_MANUAL:
+        allowlist = set()
+    raw_overrides = config.get(CONF_TARGET_OVERRIDES) or {}
+
+    renamed: dict[str, tuple[str, str]] = {}
+    for target in targets.values():
+        if not target.repo_owner or not target.repo_name:
+            continue
+        old_full = f"{target.repo_owner}/{target.repo_name}"
+        info = await github_client.async_get_repo_info(
+            target.repo_owner, target.repo_name
+        )
+        if not isinstance(info, dict):
+            continue
+        canonical_full = str(info.get("full_name") or "").strip()
+        if not canonical_full or "/" not in canonical_full:
+            continue
+        if canonical_full.lower() != old_full.lower():
+            new_owner, new_repo = canonical_full.split("/", 1)
+            target.repo_owner = new_owner
+            target.repo_name = new_repo
+            target.repo_url = str(
+                info.get("html_url") or f"https://github.com/{new_owner}/{new_repo}"
+            )
+            owner_matched = bool(new_owner.lower() in allowlist)
+            target.owner_matched = owner_matched
+            override = TargetOverride.from_dict(raw_overrides.get(target.target_key))
+            if override.enabled is None and filter_mode != OWNER_FILTER_MANUAL:
+                target.enabled = owner_matched
+            renamed[target.target_key] = (old_full, f"{new_owner}/{new_repo}")
+            LOGGER.info(
+                "Auto-updated renamed GitHub repository for %s: %s -> %s",
+                target.target_key,
+                old_full,
+                f"{new_owner}/{new_repo}",
+            )
+    return renamed

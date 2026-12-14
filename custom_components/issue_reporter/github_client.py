@@ -263,6 +263,11 @@ class GitHubClient:
             "html_url": str(data.get("html_url", f"https://github.com/{owner}/{repo}")),
         }
         self._repo_cache[key] = _ETagEntry(fetched_at=now, data=info, etag=etag)
+        canonical_key = str(info["full_name"]).lower()
+        if canonical_key and canonical_key != key:
+            self._repo_cache[canonical_key] = _ETagEntry(
+                fetched_at=now, data=info, etag=etag
+            )
         return info
 
     async def async_get_latest_release(self, owner: str, repo: str) -> str | None:

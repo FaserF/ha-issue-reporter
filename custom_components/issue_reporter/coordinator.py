@@ -30,6 +30,7 @@ from .const import (
     CONF_MIN_OCCURRENCES_ERROR,
     CONF_MIN_OCCURRENCES_WARNING,
     CONF_SKIP_OUTDATED,
+    CONF_TARGET_OVERRIDES,
     DEFAULT_ADDON_POLL_MINUTES,
     DEFAULT_ALLOW_DEV_EDGE,
     DEFAULT_DRY_RUN,
@@ -54,6 +55,7 @@ from .discovery import (
     apply_target_policies,
     async_discover_addons,
     async_discover_integrations,
+    async_resolve_renamed_repos,
 )
 from .filters import ErrorFilter
 from .github_client import GitHubClient
@@ -130,6 +132,7 @@ class IssueReporterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.targets: dict[str, TargetInfo] = {}
         self._log_handler = IntegrationLogHandler(hass.loop, self._schedule_log_drain)
         self._drain_task: asyncio.Task[None] | None = None
+        self._discovery_refresh_task: asyncio.Task[None] | None = None
         self._process_lock = asyncio.Lock()
         self._in_flight_fps: set[str] = set()
         self._unsub_dispatcher: CALLBACK_TYPE | None = None
@@ -183,12 +186,36 @@ class IssueReporterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._unsub_dispatcher = None
         if self._drain_task is not None and not self._drain_task.done():
             self._drain_task.cancel()
+        if (
+            self._discovery_refresh_task is not None
+            and not self._discovery_refresh_task.done()
+        ):
+            self._discovery_refresh_task.cancel()
         await self.store.async_save()
 
     @callback
     def _handle_config_entry_changed(self, *_: Any) -> None:
-        """Refresh harvested secrets whenever another config entry changes."""
+        """Refresh harvested secrets AND target discovery whenever a config entry changes."""
         self.hass.async_create_task(self.redactor.async_refresh_secrets(self.hass))
+        if (
+            self._discovery_refresh_task is not None
+            and not self._discovery_refresh_task.done()
+        ):
+            return
+        self._discovery_refresh_task = self.hass.async_create_task(
+            self._async_debounced_discovery_refresh()
+        )
+
+    async def _async_debounced_discovery_refresh(self) -> None:
+        """Coalesce config-entry change bursts, then auto-discover new integrations."""
+        try:
+            await asyncio.sleep(2.0)
+            await self.async_refresh_discovery()
+            self.async_set_updated_data(self._build_snapshot())
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:
+            LOGGER.debug("Debounced discovery refresh failed: %s", err)
 
     @callback
     def _schedule_log_drain(self) -> None:
@@ -236,7 +263,15 @@ class IssueReporterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return SEVERITY_LEVELS.get(target.min_severity, 40)
 
     async def async_refresh_discovery(self) -> None:
-        """Discover installed custom integrations & add-ons and apply policies."""
+        """Discover installed custom integrations & add-ons, apply policies, and sync renamed repos."""
+        owner = self.auth.get_authenticated_owner()
+        if owner is None:
+            try:
+                await self.auth.async_initialize()
+                owner = self.auth.get_authenticated_owner()
+            except GitHubAuthError as err:
+                LOGGER.debug("Deferred auth init during discovery failed: %s", err)
+
         integrations = await async_discover_integrations(self.hass)
         include_core = bool(
             self.config.get(CONF_INCLUDE_CORE_ADDONS, DEFAULT_INCLUDE_CORE_ADDONS)
@@ -244,11 +279,43 @@ class IssueReporterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         addons = await async_discover_addons(
             self.hass, self.github, include_core=include_core
         )
-        owner = self.auth.get_authenticated_owner()
         self.targets = apply_target_policies(integrations + addons, self.config, owner)
+
+        renamed = await async_resolve_renamed_repos(
+            self.targets, self.github, self.config, owner
+        )
+        if renamed:
+            self._persist_renamed_overrides(renamed)
+
         self.redactor.set_public_targets(self.targets.values(), owner=owner)
         self._log_handler.update_targets(self._integration_min_levels())
         self._last_discovery_at = datetime.now(UTC)
+
+    def _persist_renamed_overrides(
+        self, renamed: dict[str, tuple[str, str]]
+    ) -> None:
+        """Update any stored target repo_override entries when GitHub renamed a repository."""
+        raw_overrides = self.config.get(CONF_TARGET_OVERRIDES)
+        if not isinstance(raw_overrides, dict):
+            return
+        updated_overrides = dict(raw_overrides)
+        changed = False
+        for target_key, (old_full, new_full) in renamed.items():
+            ov = updated_overrides.get(target_key)
+            if isinstance(ov, dict) and ov.get("repo_override"):
+                old_ov = str(ov["repo_override"]).strip().lower()
+                if old_full.lower() in old_ov:
+                    updated_overrides[target_key] = {**ov, "repo_override": new_full}
+                    changed = True
+        if changed:
+            self.config[CONF_TARGET_OVERRIDES] = updated_overrides
+            new_options = {
+                **self.entry.options,
+                CONF_TARGET_OVERRIDES: updated_overrides,
+            }
+            self.hass.config_entries.async_update_entry(
+                self.entry, options=new_options
+            )
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Periodic coordinator refresh: discovery, add-on logs, and queue drain."""
