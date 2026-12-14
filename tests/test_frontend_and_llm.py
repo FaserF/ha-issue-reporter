@@ -37,13 +37,19 @@ async def test_static_files_idempotent_across_reloads(hass, tmp_path: Path) -> N
 async def test_panel_and_bundle_lifecycle(hass, tmp_path: Path) -> None:
     """Panel and dashboard bundle register when built and clean up on unload."""
     (tmp_path / "panel").mkdir(parents=True)
-    (tmp_path / "panel" / panel.PANEL_ENTRY).write_text("console.log(1)", encoding="utf-8")
+    (tmp_path / "panel" / panel.PANEL_ENTRY).write_text(
+        "console.log(1)", encoding="utf-8"
+    )
     (tmp_path / "dashboard").mkdir(parents=True)
-    (tmp_path / "dashboard" / "issue-reporter.js").write_text("console.log(2)", encoding="utf-8")
+    (tmp_path / "dashboard" / "issue-reporter.js").write_text(
+        "console.log(2)", encoding="utf-8"
+    )
 
     with (
         patch.object(static_files, "STATIC_PATH", tmp_path),
-        patch.object(panel.panel_custom, "async_register_panel", AsyncMock()) as reg_panel,
+        patch.object(
+            panel.panel_custom, "async_register_panel", AsyncMock()
+        ) as reg_panel,
         patch.object(panel.frontend, "async_remove_panel") as rm_panel,
         patch.object(dashboard_bundle, "add_extra_js_url") as add_js,
         patch.object(dashboard_bundle, "remove_extra_js_url") as rm_js,
