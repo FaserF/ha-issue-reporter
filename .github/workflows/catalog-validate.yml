@@ -31,7 +31,7 @@ jobs:
         env:
           RAW_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
         run: |
-          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          python3 - <<'PY'
           import base64, os
           k = os.environ["RAW_KEY"].strip()
           if "BEGIN" not in k:
@@ -39,15 +39,12 @@ jobs:
                   k = base64.b64decode(k).decode("utf-8")
               except Exception:
                   pass
-          k = k.replace("\r\n", "
-").replace("\n", "
-")
+          k = k.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\r\n", "\n")
           for line in k.splitlines():
               if line.strip():
                   print(f"::add-mask::{line}", flush=True)
-          print("pem<<__HERMES_PEM_EOF__")
-          print(k)
-          print("__HERMES_PEM_EOF__")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write("pem<<__HERMES_PEM_EOF__\n" + k + "\n__HERMES_PEM_EOF__\n")
           PY
 
       - name: Generate Bot Token (faserf-hermes-agent)
