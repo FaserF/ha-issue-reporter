@@ -10,8 +10,11 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN
 from .coordinator import IssueReporterCoordinator
+from .frontend import async_setup_frontend
+from .llm_api import async_setup_llm_api
 from .notifications import async_register_draft_action_handlers
 from .services import async_register_services
+from .ws_api import async_setup_ws_api
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BUTTON]
@@ -23,6 +26,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up global Issue Reporter services."""
     async_register_services(hass)
     async_register_draft_action_handlers(hass)
+    async_setup_ws_api(hass)
     return True
 
 
@@ -35,6 +39,10 @@ async def async_setup_entry(
 
     entry.runtime_data = coordinator
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
+    show_sidebar = bool({**entry.data, **entry.options}.get("sidebar_panel", True))
+    entry.async_on_unload(await async_setup_frontend(hass, show_in_sidebar=show_sidebar))
+    if (remove_llm := await async_setup_llm_api(hass, entry)) is not None:
+        entry.async_on_unload(remove_llm)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_create_background_task(

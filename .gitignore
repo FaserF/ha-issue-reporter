@@ -45,3 +45,6 @@ secrets/
 .DS_Store
 Thumbs.db
 *.tmp
+
+# Built frontend assets (packaged on release)
+custom_components/*/static/
