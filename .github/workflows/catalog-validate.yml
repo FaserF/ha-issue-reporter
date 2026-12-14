@@ -77,7 +77,7 @@ jobs:
           python-version: "3.14"
 
       - name: Install Validation Dependencies
-        run: pip install --no-cache-dir jsonschema pyyaml packaging aiohttp
+        run: pip install --no-cache-dir jsonschema pyyaml packaging aiohttp PyJWT
 
       - name: Extract PR Metadata & Validate Target Repo
         id: check
