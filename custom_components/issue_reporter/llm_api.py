@@ -13,9 +13,7 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
-TOOLS_SUPPORTED = hasattr(llm, "ToolResult") and hasattr(
-    llm, "LLM_API_HOME_ASSISTANT"
-)
+TOOLS_SUPPORTED = hasattr(llm, "ToolResult") and hasattr(llm, "LLM_API_HOME_ASSISTANT")
 
 
 async def async_setup_llm_api(
@@ -28,7 +26,7 @@ async def async_setup_llm_api(
     class _GetFindingsTool(llm.Tool):
         name = "issue_reporter_get_findings"
         description = "List pending Issue Reporter drafts and current scan stats."
-        parameters = vol.Schema({})
+        parameters: Any = vol.Schema({})
 
         async def async_call(
             self,
@@ -42,7 +40,12 @@ async def async_setup_llm_api(
             return {
                 "pending_count": len(coord.pending_drafts),
                 "drafts": [
-                    {"draft_id": k, "repo": d.target.repo, "title": d.title, "occurrences": d.occurrences}
+                    {
+                        "draft_id": k,
+                        "repo": d.repo,
+                        "title": d.title,
+                        "occurrences": d.occurrences,
+                    }
                     for k, d in coord.pending_drafts.items()
                 ],
             }
@@ -50,7 +53,7 @@ async def async_setup_llm_api(
     class _DismissDraftTool(llm.Tool):
         name = "issue_reporter_dismiss_draft"
         description = "Dismiss a pending Issue Reporter draft by draft_id."
-        parameters = vol.Schema({vol.Required("draft_id"): str})
+        parameters: Any = vol.Schema({vol.Required("draft_id"): str})
 
         async def async_call(
             self,
@@ -65,6 +68,8 @@ async def async_setup_llm_api(
             return {"dismissed": tool_input.tool_args["draft_id"]}
 
     class _IssueReporterAPI(llm.API):
+        requires_admin = True
+
         async def async_get_api_instance(
             self, llm_context: llm.LLMContext
         ) -> llm.APIInstance:

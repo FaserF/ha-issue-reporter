@@ -54,6 +54,7 @@ export class IssueReporterPanel extends LitElement {
   private async _action(msg: Record<string, unknown>): Promise<void> {
     if (!this.hass) return;
     this._busy = true;
+    this._error = "";
     try {
       await this.hass.callWS(msg);
       await this._load();

@@ -50,7 +50,7 @@ def async_setup_ws_api(hass: HomeAssistant) -> None:
     hass.data[DATA_WS_REGISTERED] = True
 
 
-@websocket_api.websocket_command({vol.Required("type"): "issue_reporter/snapshot"})
+@websocket_api.websocket_command({"type": "issue_reporter/snapshot"})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_snapshot(
@@ -69,24 +69,31 @@ async def ws_snapshot(
     drafts = [
         {
             "draft_id": d_id,
-            "target_key": d.target.key,
-            "repo": d.target.repo,
+            "target_key": d.target_key,
+            "repo": d.repo,
             "title": d.title,
-            "severity": d.event.level,
+            "severity": d.severity,
             "occurrences": d.occurrences,
-            "first_seen": d.first_seen,
-            "last_seen": d.last_seen,
+            "first_seen": d.created_at,
+            "last_seen": d.created_at,
             "body_preview": d.body[:1200],
         }
         for d_id, d in coord.pending_drafts.items()
     ]
+    suppressed = (
+        stats.duplicates_suppressed
+        + stats.outdated_suppressed
+        + stats.filtered_local
+        + stats.rate_limited_suppressed
+        + stats.leak_guard_blocks
+    )
     connection.send_result(
         msg["id"],
         {
             "stats": {
-                "scanned": stats.events_seen,
-                "submitted": stats.issues_submitted,
-                "suppressed": stats.suppressed_events,
+                "scanned": stats.issues_created + suppressed + len(drafts),
+                "submitted": stats.issues_created,
+                "suppressed": suppressed,
                 "pending_drafts": len(drafts),
                 "last_scan": stats.last_scan_at,
             },
@@ -102,7 +109,7 @@ async def ws_snapshot(
     )
 
 
-@websocket_api.websocket_command({vol.Required("type"): "issue_reporter/scan_now"})
+@websocket_api.websocket_command({"type": "issue_reporter/scan_now"})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_scan_now(
@@ -121,10 +128,7 @@ async def ws_scan_now(
 
 
 @websocket_api.websocket_command(
-    {
-        vol.Required("type"): "issue_reporter/approve_draft",
-        vol.Required("draft_id"): str,
-    }
+    {"type": "issue_reporter/approve_draft", vol.Required("draft_id"): str}
 )
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -144,10 +148,7 @@ async def ws_approve_draft(
 
 
 @websocket_api.websocket_command(
-    {
-        vol.Required("type"): "issue_reporter/dismiss_draft",
-        vol.Required("draft_id"): str,
-    }
+    {"type": "issue_reporter/dismiss_draft", vol.Required("draft_id"): str}
 )
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -167,10 +168,7 @@ async def ws_dismiss_draft(
 
 
 @websocket_api.websocket_command(
-    {
-        vol.Required("type"): "issue_reporter/clear_cooldowns",
-        vol.Optional("target_key"): str,
-    }
+    {"type": "issue_reporter/clear_cooldowns", vol.Optional("target_key"): str}
 )
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -190,10 +188,7 @@ async def ws_clear_cooldowns(
 
 
 @websocket_api.websocket_command(
-    {
-        vol.Required("type"): "issue_reporter/update_options",
-        vol.Required("options"): dict,
-    }
+    {"type": "issue_reporter/update_options", vol.Required("options"): dict}
 )
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -216,7 +211,5 @@ async def ws_update_options(
         "sidebar_panel",
     }
     updates = {k: v for k, v in msg["options"].items() if k in allowed}
-    hass.config_entries.async_update_entry(
-        entry, options={**entry.options, **updates}
-    )
+    hass.config_entries.async_update_entry(entry, options={**entry.options, **updates})
     connection.send_result(msg["id"], {"ok": True, "updated": list(updates)})

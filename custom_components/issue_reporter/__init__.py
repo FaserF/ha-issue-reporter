@@ -40,7 +40,9 @@ async def async_setup_entry(
     entry.runtime_data = coordinator
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     show_sidebar = bool({**entry.data, **entry.options}.get("sidebar_panel", True))
-    entry.async_on_unload(await async_setup_frontend(hass, show_in_sidebar=show_sidebar))
+    entry.async_on_unload(
+        await async_setup_frontend(hass, show_in_sidebar=show_sidebar)
+    )
     if (remove_llm := await async_setup_llm_api(hass, entry)) is not None:
         entry.async_on_unload(remove_llm)
 
