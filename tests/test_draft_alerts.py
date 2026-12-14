@@ -91,6 +91,10 @@ async def _setup_entry(
             "custom_components.issue_reporter.auth.async_validate_pat",
             return_value={"login": "FaserF", "scopes": ["public_repo"]},
         ),
+        patch(
+            "custom_components.issue_reporter.github_client.GitHubClient.async_get_repo_info",
+            return_value={"has_issues": True, "archived": False},
+        ),
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()

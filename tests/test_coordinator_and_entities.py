@@ -248,8 +248,14 @@ async def test_full_pipeline_sensors_services_diagnostics_and_health(
     assert health["issues_created"] == 2
 
     # 7. Clean unload detaches log handler
-    with patch(
-        "custom_components.issue_reporter.discovery.is_hassio", return_value=False
+    with (
+        patch(
+            "custom_components.issue_reporter.discovery.is_hassio", return_value=False
+        ),
+        patch(
+            "custom_components.issue_reporter.github_client.GitHubClient.async_get_repo_info",
+            return_value={"has_issues": True, "archived": False},
+        ),
     ):
         await hass.services.async_call(DOMAIN, SERVICE_SCAN_NOW, {}, blocking=True)
     assert await hass.config_entries.async_unload(entry.entry_id)

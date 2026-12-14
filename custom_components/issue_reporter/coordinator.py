@@ -291,9 +291,7 @@ class IssueReporterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._log_handler.update_targets(self._integration_min_levels())
         self._last_discovery_at = datetime.now(UTC)
 
-    def _persist_renamed_overrides(
-        self, renamed: dict[str, tuple[str, str]]
-    ) -> None:
+    def _persist_renamed_overrides(self, renamed: dict[str, tuple[str, str]]) -> None:
         """Update any stored target repo_override entries when GitHub renamed a repository."""
         raw_overrides = self.config.get(CONF_TARGET_OVERRIDES)
         if not isinstance(raw_overrides, dict):
@@ -313,9 +311,7 @@ class IssueReporterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 **self.entry.options,
                 CONF_TARGET_OVERRIDES: updated_overrides,
             }
-            self.hass.config_entries.async_update_entry(
-                self.entry, options=new_options
-            )
+            self.hass.config_entries.async_update_entry(self.entry, options=new_options)
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Periodic coordinator refresh: discovery, add-on logs, and queue drain."""
