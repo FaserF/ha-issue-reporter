@@ -2,6 +2,22 @@
   "schema_version": "1.0",
   "items": [
     {
+      "repository": "FaserF/ha-keyforsteam",
+      "domain": "keyforsteam",
+      "name": "KeyforSteam (AllKeyShop)",
+      "owner": "FaserF",
+      "visibility": "public",
+      "features": [
+        "automated_error_reporting",
+        "diagnostic_reporting",
+        "issue_notifications"
+      ],
+      "status": "active",
+      "superseded_by": null,
+      "added_at": "2026-12-15T10:14:50.816891+00:00",
+      "updated_at": "2026-12-15T10:14:50.816891+00:00"
+    },
+    {
       "repository": "FaserF/ha-openwrt",
       "domain": "openwrt",
       "name": "OpenWrt",
