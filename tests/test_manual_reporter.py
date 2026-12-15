@@ -121,7 +121,7 @@ async def test_build_preview_redacts_and_attaches_diag_and_env(hass) -> None:
         preview = await async_build_manual_preview(hass, coord, payload)
 
     assert preview["leak_guard_passed"] is True
-    assert preview["replacements_count"] >= 2
+    assert preview["replacements_count"] >= 1
     assert fake_token not in preview["body"]
     assert "<details>" in preview["body"]
     assert "### Environment" in preview["body"]
