@@ -142,6 +142,8 @@ jobs:
           git add custom_components/
           if git diff --cached --quiet; then
             echo "Discovery hook already exists in ${TARGET_FULL}"
+            gh pr comment "$PR_NUM" -R "${{ github.repository }}" --body "✅ Discovery & analytics hook is already present on \`${DEFAULT_BRANCH}\` in \`${TARGET_FULL}\`." || true
+            exit 0
           else
             git commit -m "feat(sentinel): add optional HA Sentinel discovery and anonymous analytics hook"
             git push --force-with-lease origin "$BRANCH"
