@@ -144,7 +144,7 @@ jobs:
           fi
 
           export GH_TOKEN="$TARGET_TOKEN"
-          EXISTING_URL=$(gh pr list -R "$TARGET_FULL" --head "$BRANCH" --state open --json url,number --jq '.[0] | "\(.number)|\(.url)"' || true)
+          EXISTING_URL=$(gh pr list -R "$TARGET_FULL" --head "$BRANCH" --state open --json url,number --jq 'if length > 0 then "\(.[0].number)|\(.[0].url)" else "" end' || true)
           if [ -n "$EXISTING_URL" ] && [ "$EXISTING_URL" != "|" ]; then
             TARGET_PR_NUM=$(echo "$EXISTING_URL" | cut -d'|' -f1)
             TARGET_PR_URL=$(echo "$EXISTING_URL" | cut -d'|' -f2)

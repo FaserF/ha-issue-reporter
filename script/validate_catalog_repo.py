@@ -76,6 +76,7 @@ def _install_ha_stubs() -> None:
         lambda *_a, **_kw: None
     )  # type: ignore[attr-defined]
     sys.modules["homeassistant.components.repairs"].RepairsFlow = object  # type: ignore[attr-defined]
+    sys.modules["homeassistant.components.repairs"].ConfirmRepairFlow = object  # type: ignore[attr-defined]
 
 
 _install_ha_stubs()
