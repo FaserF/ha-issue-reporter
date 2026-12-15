@@ -47,6 +47,7 @@ def _install_ha_stubs() -> None:
         "homeassistant.helpers.issue_registry",
         "homeassistant.components",
         "homeassistant.components.hassio",
+        "homeassistant.components.persistent_notification",
         "homeassistant.components.repairs",
     ):
         mod = types.ModuleType(name)
