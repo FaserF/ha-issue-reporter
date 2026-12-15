@@ -15,9 +15,11 @@ Every integration and Supervisor add-on listed below is validated by HA Sentinel
 | [FaserF/ha-openwrt](https://github.com/FaserF/ha-openwrt) | `openwrt` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 | [FaserF/ha-tasmota-update](https://github.com/FaserF/ha-tasmota-update) | `tasmota_fwupdate` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 
-## Supervisor Add-ons (0)
+## Supervisor Add-ons (1)
 
-_No cataloged add-ons yet._
+| Repository | Slug | Visibility | Features | Status |
+|---|---|---|---|---|
+| [FaserF/hassio-addons](https://github.com/FaserF/hassio-addons) | `hassio_addons` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 
 ## Anonymous Analytics Opt-In Integrations (1)
 
