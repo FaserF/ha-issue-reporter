@@ -7,7 +7,7 @@ Every integration and Supervisor add-on listed below is validated by HA Sentinel
 > [!NOTE]
 > **100% Automatic `FaserF/*` Support:** Any installed Home Assistant custom integration whose `manifest.json` points to `github.com/FaserF/*` is automatically treated as officially supported—even brand-new repositories before they appear in this catalog.
 
-## Custom Integrations (2)
+## Custom Integrations (3)
 
 | Repository | Domain | Visibility | Features | Status |
 |---|---|---|---|---|
