@@ -18,6 +18,24 @@
       "status": "active",
       "added_at": "2026-12-15T09:33:53.830077+00:00",
       "updated_at": "2026-12-15T09:33:53.830077+00:00"
+    },
+    {
+      "repository": "FaserF/ha-tasmota-update",
+      "domain": "tasmota_fwupdate",
+      "name": "Tasmota Firmware Update",
+      "owner": "FaserF",
+      "visibility": "public",
+      "default_metrics": [
+        "main_entities_count",
+        "analytics_opt_in",
+        "auto_issue_opt_in"
+      ],
+      "custom_metrics_supported": true,
+      "discovery_pr_url": null,
+      "discussion_number": null,
+      "status": "active",
+      "added_at": "2026-12-15T12:05:51.321606+00:00",
+      "updated_at": "2026-12-15T12:05:51.321606+00:00"
     }
   ]
 }
