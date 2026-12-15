@@ -16,6 +16,22 @@
       "superseded_by": null,
       "added_at": "2026-12-15T09:33:51.891882+00:00",
       "updated_at": "2026-12-15T09:33:51.891882+00:00"
+    },
+    {
+      "repository": "FaserF/ha-paseo",
+      "domain": "paseo",
+      "name": "Paseo",
+      "owner": "FaserF",
+      "visibility": "public",
+      "features": [
+        "automated_error_reporting",
+        "diagnostic_reporting",
+        "issue_notifications"
+      ],
+      "status": "active",
+      "superseded_by": null,
+      "added_at": "2026-12-15T10:17:08.500398+00:00",
+      "updated_at": "2026-12-15T10:17:08.500398+00:00"
     }
   ]
 }
