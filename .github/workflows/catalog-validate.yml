@@ -18,7 +18,7 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: catalog-validate-merge
+  group: catalog-validate-${{ github.event.pull_request.number || inputs.pr_number }}
   cancel-in-progress: false
 
 jobs:

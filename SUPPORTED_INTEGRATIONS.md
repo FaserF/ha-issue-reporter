@@ -7,11 +7,13 @@ Every integration and Supervisor add-on listed below is validated by HA Sentinel
 > [!NOTE]
 > **100% Automatic `FaserF/*` Support:** Any installed Home Assistant custom integration whose `manifest.json` points to `github.com/FaserF/*` is automatically treated as officially supported—even brand-new repositories before they appear in this catalog.
 
-## Custom Integrations (1)
+## Custom Integrations (2)
 
 | Repository | Domain | Visibility | Features | Status |
 |---|---|---|---|---|
+| [FaserF/ha-aldi](https://github.com/FaserF/ha-aldi) | `aldi` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 | [FaserF/ha-openwrt](https://github.com/FaserF/ha-openwrt) | `openwrt` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
+| [FaserF/ha-tasmota-update](https://github.com/FaserF/ha-tasmota-update) | `tasmota_fwupdate` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 
 ## Supervisor Add-ons (1)
 
@@ -19,6 +21,8 @@ Every integration and Supervisor add-on listed below is validated by HA Sentinel
 |---|---|---|---|---|
 | [FaserF/hassio-addons](https://github.com/FaserF/hassio-addons) | `hassio_addons` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 
-## Anonymous Analytics Opt-In Integrations (0)
+## Anonymous Analytics Opt-In Integrations (1)
 
-_No analytics-enabled integrations yet. Submit via the Add Automated Analytics Support Request issue template._
+| Repository | Domain | Default Metrics | Custom Metrics | Status |
+|---|---|---|---|---|
+| [FaserF/ha-openwrt](https://github.com/FaserF/ha-openwrt) | `openwrt` | `main_entities_count`, `analytics_opt_in`, `auto_issue_opt_in` | Yes | active |
