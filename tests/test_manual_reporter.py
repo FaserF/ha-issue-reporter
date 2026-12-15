@@ -38,9 +38,10 @@ def _make_coord(hass, *, dry_run: bool = False) -> MagicMock:
     coord.targets = {target.target_key: target}
     coord.redactor = SecretRedactor(hass)
     coord.stats = MagicMock(issues_created=0, last_issue_url="")
+    fake_token = "ghp_" + "a1b2c3d4e5f6" * 3
     coord.get_recent_logs = MagicMock(
         return_value=[
-            "[2026-12-15T10:00:00Z] [ERROR] [custom_components.aegisbot] Token ghp_1234567890abcdef1234567890abcdef1234 failed"
+            f"[2026-12-15T10:00:00Z] [ERROR] [custom_components.aegisbot] Token {fake_token} failed"
         ]
     )
     coord.github = MagicMock()
@@ -97,6 +98,7 @@ async def test_get_target_forms_fallback_when_no_yaml(hass) -> None:
 async def test_build_preview_redacts_and_attaches_diag_and_env(hass) -> None:
     """Preview redacts secrets in logs/body and includes optional diagnostics & env."""
     coord = _make_coord(hass)
+    fake_token = "ghp_" + "a1b2c3d4e5f6" * 3
     payload = {
         "target_key": "integration:aegisbot",
         "title": "[Bug]: Startup failure",
@@ -109,9 +111,7 @@ async def test_build_preview_redacts_and_attaches_diag_and_env(hass) -> None:
                 "render": "",
             },
         ],
-        "values": {
-            "what_happened": "Crashed with secret ghp_1234567890abcdef1234567890abcdef1234"
-        },
+        "values": {"what_happened": f"Crashed with secret {fake_token}"},
         "include_diagnostics": True,
         "include_environment": True,
     }
@@ -123,7 +123,7 @@ async def test_build_preview_redacts_and_attaches_diag_and_env(hass) -> None:
 
     assert preview["leak_guard_passed"] is True
     assert preview["replacements_count"] >= 2
-    assert "ghp_1234567890abcdef1234567890abcdef1234" not in preview["body"]
+    assert fake_token not in preview["body"]
     assert "<details>" in preview["body"]
     assert "### Environment" in preview["body"]
     assert "Home Assistant OS" in preview["body"]
