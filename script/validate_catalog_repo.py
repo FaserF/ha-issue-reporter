@@ -37,47 +37,30 @@ def _install_ha_stubs() -> None:
     except ImportError:
         pass
 
-    for name in (
-        "homeassistant",
-        "homeassistant.core",
-        "homeassistant.data_entry_flow",
-        "homeassistant.loader",
-        "homeassistant.helpers",
-        "homeassistant.helpers.hassio",
-        "homeassistant.helpers.issue_registry",
-        "homeassistant.components",
-        "homeassistant.components.hassio",
-        "homeassistant.components.persistent_notification",
-        "homeassistant.components.repairs",
-    ):
-        mod = types.ModuleType(name)
-        sys.modules.setdefault(name, mod)
-        if "." in name:
-            parent_name, attr = name.rsplit(".", 1)
-            setattr(sys.modules[parent_name], attr, mod)
+    import importlib.abc
+    import importlib.machinery
 
-    sys.modules["homeassistant.core"].HomeAssistant = object  # type: ignore[attr-defined]
-    sys.modules["homeassistant.data_entry_flow"].FlowResult = dict  # type: ignore[attr-defined]
-    sys.modules["homeassistant.loader"].async_get_custom_components = (
-        lambda *_a, **_kw: None
-    )  # type: ignore[attr-defined]
-    sys.modules["homeassistant.helpers.hassio"].is_hassio = lambda *_a, **_kw: False  # type: ignore[attr-defined]
-    sys.modules["homeassistant.helpers.issue_registry"].IssueSeverity = type(
-        "IssueSeverity",
-        (),
-        {"CRITICAL": "critical", "ERROR": "error", "WARNING": "warning"},
-    )  # type: ignore[attr-defined]
-    sys.modules["homeassistant.helpers.issue_registry"].async_create_issue = (
-        lambda *_a, **_kw: None
-    )  # type: ignore[attr-defined]
-    sys.modules["homeassistant.helpers.issue_registry"].async_delete_issue = (
-        lambda *_a, **_kw: None
-    )  # type: ignore[attr-defined]
-    sys.modules["homeassistant.components.hassio"].get_supervisor_client = (
-        lambda *_a, **_kw: None
-    )  # type: ignore[attr-defined]
-    sys.modules["homeassistant.components.repairs"].RepairsFlow = object  # type: ignore[attr-defined]
-    sys.modules["homeassistant.components.repairs"].ConfirmRepairFlow = object  # type: ignore[attr-defined]
+    class _HAStubMod(types.ModuleType):
+        def __getattr__(self, name: str) -> Any:
+            if name == "__path__":
+                return []
+            return type(name, (), {})
+
+    class _HAStubFinder(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+        def find_spec(self, fullname: str, path: Any, target: Any = None) -> Any:
+            if fullname == "homeassistant" or fullname.startswith("homeassistant."):
+                return importlib.machinery.ModuleSpec(fullname, self, is_package=True)
+            return None
+
+        def create_module(self, spec: Any) -> types.ModuleType:
+            mod = _HAStubMod(spec.name)
+            mod.__path__ = []
+            return mod
+
+        def exec_module(self, module: types.ModuleType) -> None:
+            pass
+
+    sys.meta_path.insert(0, _HAStubFinder())
 
 
 _install_ha_stubs()
