@@ -1,4 +1,23 @@
 {
   "schema_version": "1.0",
-  "items": []
+  "items": [
+    {
+      "repository": "FaserF/ha-aldi",
+      "domain": "aldi",
+      "name": "ALDI/Hofer Weekly Offers",
+      "owner": "FaserF",
+      "visibility": "public",
+      "default_metrics": [
+        "main_entities_count",
+        "analytics_opt_in",
+        "auto_issue_opt_in"
+      ],
+      "custom_metrics_supported": true,
+      "discovery_pr_url": null,
+      "discussion_number": null,
+      "status": "active",
+      "added_at": "2026-12-15T10:32:23.386161+00:00",
+      "updated_at": "2026-12-15T10:32:23.386161+00:00"
+    }
+  ]
 }
