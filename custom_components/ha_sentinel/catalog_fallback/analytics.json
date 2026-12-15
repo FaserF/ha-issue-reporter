@@ -1,4 +1,23 @@
 {
   "schema_version": "1.0",
-  "items": []
+  "items": [
+    {
+      "repository": "FaserF/ha-phoenixbad",
+      "domain": "phoenix_bad",
+      "name": "Ph\u00f6nix-Bad Ottobrunn",
+      "owner": "FaserF",
+      "visibility": "public",
+      "default_metrics": [
+        "main_entities_count",
+        "analytics_opt_in",
+        "auto_issue_opt_in"
+      ],
+      "custom_metrics_supported": true,
+      "discovery_pr_url": null,
+      "discussion_number": null,
+      "status": "active",
+      "added_at": "2026-12-15T10:48:06.656787+00:00",
+      "updated_at": "2026-12-15T10:48:06.656787+00:00"
+    }
+  ]
 }
