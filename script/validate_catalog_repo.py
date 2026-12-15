@@ -40,22 +40,42 @@ def _install_ha_stubs() -> None:
     for name in (
         "homeassistant",
         "homeassistant.core",
+        "homeassistant.data_entry_flow",
         "homeassistant.loader",
         "homeassistant.helpers",
         "homeassistant.helpers.hassio",
+        "homeassistant.helpers.issue_registry",
         "homeassistant.components",
         "homeassistant.components.hassio",
+        "homeassistant.components.repairs",
     ):
-        sys.modules.setdefault(name, types.ModuleType(name))
+        mod = types.ModuleType(name)
+        sys.modules.setdefault(name, mod)
+        if "." in name:
+            parent_name, attr = name.rsplit(".", 1)
+            setattr(sys.modules[parent_name], attr, mod)
 
     sys.modules["homeassistant.core"].HomeAssistant = object  # type: ignore[attr-defined]
+    sys.modules["homeassistant.data_entry_flow"].FlowResult = dict  # type: ignore[attr-defined]
     sys.modules["homeassistant.loader"].async_get_custom_components = (
         lambda *_a, **_kw: None
     )  # type: ignore[attr-defined]
     sys.modules["homeassistant.helpers.hassio"].is_hassio = lambda *_a, **_kw: False  # type: ignore[attr-defined]
+    sys.modules["homeassistant.helpers.issue_registry"].IssueSeverity = type(
+        "IssueSeverity",
+        (),
+        {"CRITICAL": "critical", "ERROR": "error", "WARNING": "warning"},
+    )  # type: ignore[attr-defined]
+    sys.modules["homeassistant.helpers.issue_registry"].async_create_issue = (
+        lambda *_a, **_kw: None
+    )  # type: ignore[attr-defined]
+    sys.modules["homeassistant.helpers.issue_registry"].async_delete_issue = (
+        lambda *_a, **_kw: None
+    )  # type: ignore[attr-defined]
     sys.modules["homeassistant.components.hassio"].get_supervisor_client = (
         lambda *_a, **_kw: None
     )  # type: ignore[attr-defined]
+    sys.modules["homeassistant.components.repairs"].RepairsFlow = object  # type: ignore[attr-defined]
 
 
 _install_ha_stubs()
