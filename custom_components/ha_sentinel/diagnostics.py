@@ -25,6 +25,8 @@ TO_REDACT = {
     "authorization",
     "client_id",
 }
+ISSUE_KEYS_TO_REDACT = {"repo", "target", "owner", "username"}
+
 
 
 async def async_get_config_entry_diagnostics(

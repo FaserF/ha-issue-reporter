@@ -13,6 +13,9 @@
     "@FaserF"
   ],
   "config_flow": true,
+  "connectivity": [
+    "cloud"
+  ],
   "dependencies": [
     "http",
     "repairs"
