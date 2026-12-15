@@ -1,4 +1,23 @@
 {
   "schema_version": "1.0",
-  "items": []
+  "items": [
+    {
+      "repository": "FaserF/ha-db_infoscreen",
+      "domain": "db_infoscreen",
+      "name": "db-infoscreen",
+      "owner": "FaserF",
+      "visibility": "public",
+      "default_metrics": [
+        "main_entities_count",
+        "analytics_opt_in",
+        "auto_issue_opt_in"
+      ],
+      "custom_metrics_supported": true,
+      "discovery_pr_url": null,
+      "discussion_number": null,
+      "status": "active",
+      "added_at": "2026-12-15T10:36:20.241289+00:00",
+      "updated_at": "2026-12-15T10:36:20.241289+00:00"
+    }
+  ]
 }
