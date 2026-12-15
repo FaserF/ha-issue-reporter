@@ -14,7 +14,7 @@ from custom_components.ha_sentinel.manual_reporter import (
     async_submit_manual_issue,
 )
 from custom_components.ha_sentinel.models import TargetInfo
-from custom_components.ha_sentinel.redactor import SecretRedactor
+from custom_components.ha_sentinel.redactor import PrivacyRedactor
 
 from .conftest import REPO_TEMPLATE_BUG_YML
 
@@ -35,7 +35,7 @@ def _make_coord(hass, *, dry_run: bool = False) -> MagicMock:
     coord = MagicMock()
     coord.entry = SimpleNamespace(data={CONF_DRY_RUN: dry_run}, options={})
     coord.targets = {target.target_key: target}
-    coord.redactor = SecretRedactor(hass)
+    coord.redactor = PrivacyRedactor({})
     coord.stats = MagicMock(issues_created=0, last_issue_url="")
     fake_token = "ghp_" + "a1b2c3d4e5f6" * 3
     coord.get_recent_logs = MagicMock(
