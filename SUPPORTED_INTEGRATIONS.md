@@ -11,6 +11,7 @@ Every integration and Supervisor add-on listed below is validated by HA Sentinel
 
 | Repository | Domain | Visibility | Features | Status |
 |---|---|---|---|---|
+| [FaserF/ha-aldi](https://github.com/FaserF/ha-aldi) | `aldi` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 | [FaserF/ha-openwrt](https://github.com/FaserF/ha-openwrt) | `openwrt` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 | [FaserF/ha-tasmota-update](https://github.com/FaserF/ha-tasmota-update) | `tasmota_fwupdate` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 
