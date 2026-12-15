@@ -7,9 +7,11 @@ Every integration and Supervisor add-on listed below is validated by HA Sentinel
 > [!NOTE]
 > **100% Automatic `FaserF/*` Support:** Any installed Home Assistant custom integration whose `manifest.json` points to `github.com/FaserF/*` is automatically treated as officially supported—even brand-new repositories before they appear in this catalog.
 
-## Custom Integrations (0)
+## Custom Integrations (1)
 
-_No cataloged integrations yet. Submit via the Add Integration Support Request issue template._
+| Repository | Domain | Visibility | Features | Status |
+|---|---|---|---|---|
+| [FaserF/ha-openwrt](https://github.com/FaserF/ha-openwrt) | `openwrt` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 
 ## Supervisor Add-ons (0)
 
