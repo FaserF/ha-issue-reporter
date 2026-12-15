@@ -2,7 +2,7 @@ name: Analytics Cross-Repo Discovery PR
 
 on:
   pull_request:
-    types: [opened, labeled, reopened]
+    types: [opened, reopened]
     paths:
       - "catalog/analytics.json"
   workflow_dispatch:
@@ -16,6 +16,10 @@ permissions:
   contents: write
   issues: write
   pull-requests: write
+
+concurrency:
+  group: cross-repo-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: false
 
 jobs:
   open-target-pr:
