@@ -48,6 +48,22 @@
       "superseded_by": null,
       "added_at": "2026-12-15T09:57:00.861616+00:00",
       "updated_at": "2026-12-15T09:57:00.861616+00:00"
+    },
+    {
+      "repository": "FaserF/ha-webserver",
+      "domain": "webserver_app",
+      "name": "Webserver App",
+      "owner": "FaserF",
+      "visibility": "public",
+      "features": [
+        "automated_error_reporting",
+        "diagnostic_reporting",
+        "issue_notifications"
+      ],
+      "status": "active",
+      "superseded_by": null,
+      "added_at": "2026-12-15T12:05:51.319272+00:00",
+      "updated_at": "2026-12-15T12:05:51.319272+00:00"
     }
   ]
 }
