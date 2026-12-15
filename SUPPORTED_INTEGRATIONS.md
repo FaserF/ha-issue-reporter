@@ -17,6 +17,8 @@ Every integration and Supervisor add-on listed below is validated by HA Sentinel
 
 _No cataloged add-ons yet._
 
-## Anonymous Analytics Opt-In Integrations (0)
+## Anonymous Analytics Opt-In Integrations (1)
 
-_No analytics-enabled integrations yet. Submit via the Add Automated Analytics Support Request issue template._
+| Repository | Domain | Default Metrics | Custom Metrics | Status |
+|---|---|---|---|---|
+| [FaserF/ha-grocery-deals](https://github.com/FaserF/ha-grocery-deals) | `grocery_deals` | `main_entities_count`, `analytics_opt_in`, `auto_issue_opt_in` | Yes | active |
