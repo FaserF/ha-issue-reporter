@@ -62,6 +62,75 @@ export interface LearnedRule {
   updated_at: string;
 }
 
+export interface TargetSummary {
+  target_key: string;
+  name: string;
+  short_name: string;
+  domain: string;
+  kind: string;
+  repo: string;
+  version: string;
+  channel: string;
+  enabled: boolean;
+}
+
+export interface IssueFormCheckboxOption {
+  label: string;
+  required: boolean;
+}
+
+export interface IssueFormField {
+  id: string;
+  type: "markdown" | "input" | "textarea" | "dropdown" | "checkboxes";
+  label: string;
+  description: string;
+  placeholder: string;
+  required: boolean;
+  render: string;
+  value: string | boolean[];
+  options?: string[] | IssueFormCheckboxOption[];
+}
+
+export interface IssueFormTemplate {
+  path: string;
+  name: string;
+  description: string;
+  title: string;
+  labels: string[];
+  fields: IssueFormField[];
+}
+
+export interface IssueFormsResponse {
+  target: TargetSummary;
+  has_modern_forms: boolean;
+  forms: IssueFormTemplate[];
+}
+
+export interface SimilarIssueHint {
+  number: number;
+  title: string;
+  url: string;
+  state: string;
+}
+
+export interface ManualIssuePreview {
+  repo: string;
+  title: string;
+  body: string;
+  labels: string[];
+  replacements_count: number;
+  leak_guard_passed: boolean;
+  leak_guard_reasons: string[];
+  similar_issues: SimilarIssueHint[];
+}
+
+export interface ManualIssueSubmitResult {
+  ok: boolean;
+  issue_number: number | null;
+  issue_url: string;
+  title: string;
+}
+
 export interface SentinelSnapshot {
   instance_id: string;
   profiles: string[];
@@ -80,6 +149,7 @@ export interface SentinelSnapshot {
   classification_counts?: Record<string, number>;
   local_hints?: LocalHint[];
   ecosystem_pairs?: EcosystemPair[];
+  targets?: TargetSummary[];
   learned_rules?: LearnedRule[];
   options: {
     dry_run: boolean;

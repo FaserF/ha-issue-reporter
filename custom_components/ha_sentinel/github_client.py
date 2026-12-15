@@ -45,6 +45,7 @@ class GitHubClient:
         self._repo_cache: dict[str, _ETagEntry] = {}
         self._release_cache: dict[str, _ETagEntry] = {}
         self._template_cache: dict[str, _ETagEntry] = {}
+        self._forms_cache: dict[str, _ETagEntry] = {}
         self._issues_cache: dict[str, _ETagEntry] = {}
         self._comments_cache: dict[str, _ETagEntry] = {}
         self._search_cache: dict[str, tuple[datetime, list[dict[str, Any]]]] = {}
@@ -388,6 +389,79 @@ class GitHubClient:
             fetched_at=now, data=templates, etag=etag
         )
         return templates
+
+    async def async_fetch_issue_forms(
+        self, owner: str, repo: str
+    ) -> list[dict[str, str]]:
+        """Fetch modern YAML Issue Forms (.yml/.yaml) from .github/ISSUE_TEMPLATE/ (cached 24h)."""
+        key = f"{owner}/{repo}".lower()
+        now = datetime.now(UTC)
+        cached = self._forms_cache.get(key)
+        if cached and (now - cached.fetched_at) < timedelta(hours=24):
+            return cached.data
+
+        forms: list[dict[str, str]] = []
+        try:
+            listing, etag = await self._async_read_json(
+                f"/repos/{owner}/{repo}/contents/.github/ISSUE_TEMPLATE",
+                owner=owner,
+                repo=repo,
+                allow_404=True,
+                if_none_match=cached.etag if cached else None,
+                return_headers=True,
+            )
+        except (GitHubAuthError, GitHubAPIError) as err:
+            LOGGER.debug("Failed listing issue forms for %s: %s", key, err)
+            return cached.data if cached else []
+
+        if listing is _NOT_MODIFIED and cached is not None:
+            cached.fetched_at = now
+            return cached.data
+
+        if not isinstance(listing, list):
+            self._forms_cache[key] = _ETagEntry(fetched_at=now, data=forms, etag=etag)
+            return forms
+
+        candidates = [
+            item
+            for item in listing
+            if isinstance(item, dict)
+            and item.get("type") == "file"
+            and str(item.get("name", "")).lower().endswith((".yml", ".yaml"))
+            and str(item.get("name", "")).lower() != "config.yml"
+        ]
+        candidates.sort(
+            key=lambda item: (
+                0 if "bug" in str(item.get("name", "")).lower() else 1,
+                str(item.get("name", "")).lower(),
+            )
+        )
+
+        for item in candidates[:10]:
+            path = str(item.get("path", ""))
+            name = str(item.get("name", ""))
+            if not path:
+                continue
+            try:
+                file_obj = await self._async_read_json(
+                    f"/repos/{owner}/{repo}/contents/{path}",
+                    owner=owner,
+                    repo=repo,
+                    allow_404=True,
+                )
+            except (GitHubAuthError, GitHubAPIError):
+                continue
+            if isinstance(file_obj, dict) and file_obj.get("content"):
+                try:
+                    raw = base64.b64decode(str(file_obj["content"])).decode(
+                        "utf-8", errors="replace"
+                    )
+                    forms.append({"name": name, "path": path, "content": raw})
+                except ValueError as err:
+                    LOGGER.debug("Invalid base64 in form %s/%s: %s", key, path, err)
+
+        self._forms_cache[key] = _ETagEntry(fetched_at=now, data=forms, etag=etag)
+        return forms
 
     async def async_get_repo_issues(
         self, owner: str, repo: str, per_page: int = 100

@@ -187,6 +187,11 @@ class IntegrationLogHandler(logging.Handler):
         self._active_levels: dict[str, int] = {}
         self._min_global_level: int = logging.CRITICAL + 10
         self.queue: deque[LogEvent] = deque(maxlen=MAX_LOG_QUEUE_SIZE)
+        self.recent_logs: dict[str, deque[str]] = {}
+
+    def get_recent_logs(self, target_key: str) -> list[str]:
+        """Return recent formatted log lines for a target."""
+        return list(self.recent_logs.get(target_key, ()))
 
     def update_targets(self, active_levels: dict[str, int]) -> None:
         """Update map of enabled integration:<domain> -> minimum levelno."""
@@ -249,6 +254,10 @@ class IntegrationLogHandler(logging.Handler):
             timestamp=datetime.now(UTC).isoformat(),
         )
         self.queue.append(event)
+        line = f"[{event.timestamp}] [{event.severity}] [{event.logger_name}] {event.message}"
+        if event.traceback:
+            line = f"{line}\n{event.traceback}"
+        self.recent_logs.setdefault(target_key, deque(maxlen=40)).append(line)
         try:
             self._loop.call_soon_threadsafe(self._on_event)
         except RuntimeError:

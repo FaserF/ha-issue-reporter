@@ -127,6 +127,10 @@ class HaSentinelCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Expose operational metrics from persistent store."""
         return self.store.stats
 
+    def get_recent_logs(self, target_key: str) -> list[str]:
+        """Return recent formatted log lines buffered for a target."""
+        return self._log_handler.get_recent_logs(target_key)
+
     @property
     def active_profiles(self) -> list[str]:
         """Return active operational profile IDs."""

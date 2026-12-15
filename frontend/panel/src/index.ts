@@ -10,12 +10,13 @@ import type {
   SentinelSnapshot,
 } from "../../shared/types";
 import { type HaNavItem, haPanelShellStyles, renderHaNav, renderHaTopBar } from "./ha-panel-shell";
+import "./report-issue-tab";
 
 @customElement("ha-sentinel-panel")
 export class HaSentinelPanel extends LitElement {
   @property({ attribute: false }) public hass?: HassLike;
   @property({ type: Boolean }) public narrow = false;
-  @state() private _tab: "triage" | "ecosystem" | "security" | "rules" = "triage";
+  @state() private _tab: "triage" | "report" | "ecosystem" | "security" | "rules" = "triage";
   @state() private _snap?: SentinelSnapshot;
   @state() private _busy = false;
   @state() private _error = "";
@@ -184,8 +185,9 @@ export class HaSentinelPanel extends LitElement {
   protected render() {
     const s = this._snap?.stats;
     const findings = this._snap?.security_findings ?? [];
-    const navItems: Array<HaNavItem<"triage" | "ecosystem" | "security" | "rules">> = [
+    const navItems: Array<HaNavItem<"triage" | "report" | "ecosystem" | "security" | "rules">> = [
       { id: "triage", label: `Triage (${this._snap?.drafts.length ?? 0})`, shortLabel: `Triage (${this._snap?.drafts.length ?? 0})`, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H5v-3h3.56c.69 1.19 1.97 2 3.45 2s2.75-.81 3.45-2H19v3z"/></svg>` },
+      { id: "report", label: "Report Issue", shortLabel: "Report", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 14h-2v-2h2v2zm0-4h-2V7h2v5zm1-7V3.5L18.5 8H14z"/></svg>` },
       { id: "ecosystem", label: "Diagnostics & Ecosystem", shortLabel: "Ecosystem", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>` },
       { id: "security", label: `Security (${findings.length})`, shortLabel: `Security (${findings.length})`, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>` },
       { id: "rules", label: "Rules & Learning", shortLabel: "Rules", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>` },
@@ -221,7 +223,9 @@ export class HaSentinelPanel extends LitElement {
           ? html`<div class="card"><div class="ha-skeleton" style="width:100%;height:120px"></div></div>`
           : this._tab === "triage"
             ? html`<div class="list">${this._snap?.drafts.length ? this._snap.drafts.map((d) => this._renderDraft(d)) : html`<div class="card">No pending issue drafts.</div>`}</div>`
-            : this._tab === "ecosystem"
+            : this._tab === "report"
+              ? html`<ha-sentinel-report-tab .hass=${this.hass} .targets=${this._snap?.targets ?? []} .dryRun=${Boolean(this._snap?.options.dry_run)} @issue-submitted=${() => this._load()}></ha-sentinel-report-tab>`
+              : this._tab === "ecosystem"
               ? this._renderEcosystemTab()
               : this._tab === "security"
                 ? html`<div class="list">${findings.length ? findings.map((f) => this._renderFinding(f)) : html`<div class="card">No custom integration security or compatibility findings detected.</div>`}</div>`

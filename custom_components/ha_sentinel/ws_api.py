@@ -18,6 +18,11 @@ from .const import (
     DOMAIN,
 )
 from .ecosystem import build_ecosystem_pairs
+from .manual_reporter import (
+    async_build_manual_preview,
+    async_get_target_forms,
+    async_submit_manual_issue,
+)
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -52,6 +57,9 @@ def async_setup_ws_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_update_options)
     websocket_api.async_register_command(hass, ws_delete_learned_rule)
     websocket_api.async_register_command(hass, ws_reset_learning)
+    websocket_api.async_register_command(hass, ws_get_issue_forms)
+    websocket_api.async_register_command(hass, ws_preview_manual_issue)
+    websocket_api.async_register_command(hass, ws_submit_manual_issue)
     hass.data[DATA_WS_REGISTERED] = True
 
 
@@ -114,6 +122,24 @@ async def ws_snapshot(
             "classification_counts": dict(coord.store.classification_counts),
             "local_hints": list(coord.store.local_hints[-15:]),
             "ecosystem_pairs": build_ecosystem_pairs(coord.targets),
+            "targets": sorted(
+                [
+                    {
+                        "target_key": t.target_key,
+                        "name": t.name,
+                        "short_name": t.short_name,
+                        "domain": t.domain,
+                        "kind": t.kind,
+                        "repo": t.full_repo,
+                        "version": t.version,
+                        "channel": t.channel,
+                        "enabled": t.enabled,
+                    }
+                    for t in coord.targets.values()
+                    if t.full_repo
+                ],
+                key=lambda item: (str(item["name"]).lower(), str(item["repo"]).lower()),
+            ),
             "learned_rules": [r.to_dict() for r in coord.learning.rules.values()],
             "options": {
                 "dry_run": bool(opts.get(CONF_DRY_RUN, False)),
@@ -313,3 +339,102 @@ async def ws_reset_learning(
     coord.learning.clear_all()
     await coord.store.async_save()
     connection.send_result(msg["id"], {"ok": True})
+
+
+_GET_FORMS_SCHEMA: dict[Any, Any] = {
+    "type": "ha_sentinel/get_issue_forms",
+    vol.Required("target_key"): str,
+}
+
+
+@websocket_api.websocket_command(_GET_FORMS_SCHEMA)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_get_issue_forms(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Fetch and parse modern YAML Issue Forms for a target repository."""
+    found = _get_coordinator(hass)
+    if found is None:
+        connection.send_error(msg["id"], "not_ready", "HA Sentinel is not loaded")
+        return
+    _, coord = found
+    try:
+        res = await async_get_target_forms(hass, coord, msg["target_key"])
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_target", str(err))
+        return
+    connection.send_result(msg["id"], res)
+
+
+_MANUAL_ISSUE_SCHEMA: dict[Any, Any] = {
+    "type": "ha_sentinel/preview_manual_issue",
+    vol.Required("target_key"): str,
+    vol.Required("title"): str,
+    vol.Optional("labels", default=[]): [str],
+    vol.Optional("fields", default=[]): list,
+    vol.Optional("values", default={}): dict,
+    vol.Optional("include_diagnostics", default=True): bool,
+    vol.Optional("include_environment", default=True): bool,
+}
+
+
+@websocket_api.websocket_command(_MANUAL_ISSUE_SCHEMA)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_preview_manual_issue(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Render and leak-check a manual issue preview."""
+    found = _get_coordinator(hass)
+    if found is None:
+        connection.send_error(msg["id"], "not_ready", "HA Sentinel is not loaded")
+        return
+    _, coord = found
+    try:
+        res = await async_build_manual_preview(hass, coord, msg)
+    except ValueError as err:
+        connection.send_error(msg["id"], "validation_error", str(err))
+        return
+    connection.send_result(msg["id"], res)
+
+
+_SUBMIT_MANUAL_SCHEMA: dict[Any, Any] = {
+    "type": "ha_sentinel/submit_manual_issue",
+    vol.Required("target_key"): str,
+    vol.Required("title"): str,
+    vol.Optional("labels", default=[]): [str],
+    vol.Optional("fields", default=[]): list,
+    vol.Optional("values", default={}): dict,
+    vol.Optional("include_diagnostics", default=True): bool,
+    vol.Optional("include_environment", default=True): bool,
+}
+
+
+@websocket_api.websocket_command(_SUBMIT_MANUAL_SCHEMA)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_submit_manual_issue(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Submit a manually composed issue directly to GitHub."""
+    found = _get_coordinator(hass)
+    if found is None:
+        connection.send_error(msg["id"], "not_ready", "HA Sentinel is not loaded")
+        return
+    _, coord = found
+    try:
+        res = await async_submit_manual_issue(hass, coord, msg)
+    except ValueError as err:
+        connection.send_error(msg["id"], "submit_blocked", str(err))
+        return
+    except Exception as err:
+        connection.send_error(msg["id"], "submit_failed", str(err))
+        return
+    connection.send_result(msg["id"], res)
