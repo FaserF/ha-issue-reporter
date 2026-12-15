@@ -128,7 +128,7 @@ async def ws_snapshot(
                         "target_key": t.target_key,
                         "name": t.name,
                         "short_name": t.short_name,
-                        "domain": t.domain,
+                        "domain": t.identifier,
                         "kind": t.kind,
                         "repo": t.full_repo,
                         "version": t.version,

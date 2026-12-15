@@ -31,7 +31,6 @@ def _make_coord(hass, *, dry_run: bool = False) -> MagicMock:
         repo_name="ha-aegisbot",
         repo_url="https://github.com/FaserF/ha-aegisbot",
         channel="stable",
-        domain="aegisbot",
     )
     coord = MagicMock()
     coord.entry = SimpleNamespace(data={CONF_DRY_RUN: dry_run}, options={})

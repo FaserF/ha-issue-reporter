@@ -12,12 +12,12 @@ from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.system_info import async_get_system_info
 
+from .auth import GitHubAuthError
 from .const import CONF_DRY_RUN, LOGGER, TARGET_ADDON, TARGET_INTEGRATION
 from .dedup import is_dev_or_edge
 from .ecosystem import build_ecosystem_pairs
 from .github_types import (
     GitHubAPIError,
-    GitHubAuthError,
     GitHubNetworkError,
     GitHubRateLimitError,
 )
@@ -282,7 +282,7 @@ async def async_get_target_forms(
             "target_key": target.target_key,
             "name": target.name,
             "short_name": target.short_name,
-            "domain": target.domain,
+            "domain": target.identifier,
             "kind": target.kind,
             "repo": target.full_repo,
             "version": target.version,
@@ -314,11 +314,11 @@ async def async_collect_target_diagnostics(
     """Collect and redact integration diagnostics JSON and recent logs for target."""
     parts: list[str] = []
 
-    if target.kind == TARGET_INTEGRATION and target.domain:
-        entries = hass.config_entries.async_entries(target.domain)
+    if target.kind == TARGET_INTEGRATION and target.identifier:
+        entries = hass.config_entries.async_entries(target.identifier)
         if entries:
             diag_mod = await hass.async_add_executor_job(
-                _import_diagnostics_module, target.domain
+                _import_diagnostics_module, target.identifier
             )
             diag_fn = getattr(diag_mod, "async_get_config_entry_diagnostics", None)
             if callable(diag_fn):
@@ -330,7 +330,7 @@ async def async_collect_target_diagnostics(
                     except Exception as err:
                         LOGGER.debug(
                             "Diagnostics collection failed for %s: %s",
-                            target.domain,
+                            target.identifier,
                             err,
                         )
                 if entry_diags:
@@ -341,7 +341,7 @@ async def async_collect_target_diagnostics(
                             f"{redacted_json[:_MAX_DIAG_CHARS]}\n... (truncated)"
                         )
                     parts.append(
-                        f"**Integration Diagnostics (`{target.domain}`)**\n\n"
+                        f"**Integration Diagnostics (`{target.identifier}`)**\n\n"
                         f"```json\n{redacted_json}\n```"
                     )
 
