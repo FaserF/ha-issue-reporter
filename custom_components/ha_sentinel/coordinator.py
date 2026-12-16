@@ -474,25 +474,41 @@ class HaSentinelCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 await async_process_event(self, ev)
 
         await self._async_drain_log_queue()
-        await async_flush_retry_queue(self)
-        await async_check_resolved_issues(self)
+        for label, coro in (
+            ("retry_queue", async_flush_retry_queue(self)),
+            ("resolved_issues", async_check_resolved_issues(self)),
+        ):
+            try:
+                await coro
+            except Exception as err:
+                LOGGER.warning("Periodic %s check failed: %s", label, err)
 
         if self.instance_id:
-            await self.analytics.async_report_due_targets(
-                self.hass, self.targets, self.instance_id, force=False
-            )
-        if self.security_analyzer.is_scan_due():
-            findings = await self.security_analyzer.async_scan_all(
-                self.hass, force=False
-            )
-            self.stats.security_findings_count = len(findings)
-            self.stats.security_critical_count = sum(
-                1 for f in findings if f.severity in ("critical", "high")
-            )
-            if self.security_analyzer.last_scan_at is not None:
-                self.stats.last_security_scan_at = (
-                    self.security_analyzer.last_scan_at.isoformat()
+            try:
+                await self.analytics.async_report_due_targets(
+                    self.hass, self.targets, self.instance_id, force=False
                 )
+            except Exception as err:
+                LOGGER.warning("Periodic analytics reporting failed: %s", err)
+
+        if self.security_analyzer.is_scan_due():
+            try:
+                findings = await self.security_analyzer.async_scan_all(
+                    self.hass, force=False
+                )
+                self.stats.security_findings_count = len(findings)
+                self.stats.security_critical_count = sum(
+                    1 for f in findings if f.severity in ("critical", "high")
+                )
+                if self.security_analyzer.last_scan_at is not None:
+                    self.stats.last_security_scan_at = (
+                        self.security_analyzer.last_scan_at.isoformat()
+                    )
+            except Exception as err:
+                LOGGER.warning("Periodic security scan failed: %s", err)
+
+        if self.github.rate_limit_remaining is None:
+            await self.github.async_refresh_rate_limit()
 
         self.stats.api_circuit_open = self.github.is_circuit_open
         self.stats.retry_queue_size = len(self.store.retry_queue)
