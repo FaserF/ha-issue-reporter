@@ -461,7 +461,10 @@ async def test_title_noise_stripping_and_context_lines(hass) -> None:
         severity="ERROR",
         levelno=logging.ERROR,
         message="[01:29:19] ERROR: 🚨 RESTART LOOP DETECTED!",
-        context_lines=["[01:29:18] INFO: Starting server", "[01:29:19] ERROR: 🚨 RESTART LOOP DETECTED!"],
+        context_lines=[
+            "[01:29:18] INFO: Starting server",
+            "[01:29:19] ERROR: 🚨 RESTART LOOP DETECTED!",
+        ],
     )
     with patch(
         "custom_components.ha_sentinel.template_engine.async_get_system_info",

@@ -23,63 +23,60 @@ from .shared_specs import compile_regex_list, load_shared_spec
 
 _FILTER_SPEC = load_shared_spec("error-filters.json")
 
-NETWORK_PATTERNS: tuple[re.Pattern[str], ...] = (
-    compile_regex_list(_FILTER_SPEC.get("network", []))
-    + (
-        re.compile(
-            r'open\(\)\s+"[^"]+"\s+failed\s+\(2:\s*No such file or directory\)',
-            re.IGNORECASE,
-        ),
-        re.compile(
-            r"\berror in sending keep\s*alive\b|\btimed out waiting for message\b|\bstream errored out\b|WhatsApp server rejected message with error:\s*\d+\b",
-            re.IGNORECASE,
-        ),
-    )
+NETWORK_PATTERNS: tuple[re.Pattern[str], ...] = compile_regex_list(
+    _FILTER_SPEC.get("network", [])
+) + (
+    re.compile(
+        r'open\(\)\s+"[^"]+"\s+failed\s+\(2:\s*No such file or directory\)',
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\berror in sending keep\s*alive\b|\btimed out waiting for message\b|\bstream errored out\b|WhatsApp server rejected message with error:\s*\d+\b",
+        re.IGNORECASE,
+    ),
 )
 
-AUTH_PATTERNS: tuple[re.Pattern[str], ...] = (
-    compile_regex_list(_FILTER_SPEC.get("auth", []))
-    + (
-        re.compile(
-            r"INVALID USERNAME/PASSWORD|Invalid credentials|Authentication failed",
-            re.IGNORECASE,
-        ),
-        re.compile(
-            r"session expired|token expired|invalid_grant|unauthorized", re.IGNORECASE
-        ),
-        re.compile(r"Please re-authenticate", re.IGNORECASE),
-    )
+AUTH_PATTERNS: tuple[re.Pattern[str], ...] = compile_regex_list(
+    _FILTER_SPEC.get("auth", [])
+) + (
+    re.compile(
+        r"INVALID USERNAME/PASSWORD|Invalid credentials|Authentication failed",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"session expired|token expired|invalid_grant|unauthorized", re.IGNORECASE
+    ),
+    re.compile(r"Please re-authenticate", re.IGNORECASE),
 )
 
 RATE_LIMIT_PATTERNS: tuple[re.Pattern[str], ...] = compile_regex_list(
     _FILTER_SPEC.get("rate_limit", [])
 )
 
-LIFECYCLE_PATTERNS: tuple[re.Pattern[str], ...] = (
-    compile_regex_list(_FILTER_SPEC.get("lifecycle", []))
-    + (
-        re.compile(
-            r"\bCancelledError\b|Task was destroyed|Event loop is closed", re.IGNORECASE
-        ),
-        re.compile(r"Home Assistant is shutting down", re.IGNORECASE),
-        re.compile(
-            r"EMERGENCY LOAD SHEDDING ACTIVATED|temporarily suspended to prevent system freeze",
-            re.IGNORECASE,
-        ),
-        re.compile(r"[\u2500-\u257f]{5,}"),
-        re.compile(
-            r"This App has failed to start \d+ times consecutively",
-            re.IGNORECASE,
-        ),
-        re.compile(
-            r"event stream connection failed;\s*retrying:",
-            re.IGNORECASE,
-        ),
-        re.compile(
-            r"Worker \d+ has no heartbeat \(\d+ seconds\)",
-            re.IGNORECASE,
-        ),
-    )
+LIFECYCLE_PATTERNS: tuple[re.Pattern[str], ...] = compile_regex_list(
+    _FILTER_SPEC.get("lifecycle", [])
+) + (
+    re.compile(
+        r"\bCancelledError\b|Task was destroyed|Event loop is closed", re.IGNORECASE
+    ),
+    re.compile(r"Home Assistant is shutting down", re.IGNORECASE),
+    re.compile(
+        r"EMERGENCY LOAD SHEDDING ACTIVATED|temporarily suspended to prevent system freeze",
+        re.IGNORECASE,
+    ),
+    re.compile(r"[\u2500-\u257f]{5,}"),
+    re.compile(
+        r"This App has failed to start \d+ times consecutively",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"event stream connection failed;\s*retrying:",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"Worker \d+ has no heartbeat \(\d+ seconds\)",
+        re.IGNORECASE,
+    ),
 )
 
 
