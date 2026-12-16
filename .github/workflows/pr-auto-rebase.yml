@@ -1,0 +1,159 @@
+name: Auto-Rebase Bot PRs
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: pr-auto-rebase-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  auto-rebase:
+    name: Keep Bot & Catalog PRs Up-to-Date
+    runs-on: ubuntu-latest
+    steps:
+      - name: Normalize Bot Private Key
+        id: norm-key
+        env:
+          RAW_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import base64, os, re, textwrap
+          k = os.environ.get("RAW_KEY", "").strip().strip('"').strip("'")
+          if k and "BEGIN" not in k:
+              try:
+                  k = base64.b64decode(k).decode("utf-8").strip().strip('"').strip("'")
+              except Exception:
+                  pass
+          k = k.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\r\n", "\n").strip()
+          m = re.search(r"(-----BEGIN [A-Z0-9 ]+-----)\s*(.*?)\s*(-----END [A-Z0-9 ]+-----)", k, re.S)
+          if m:
+              body = re.sub(r"\s+", "", m.group(2))
+              k = f"{m.group(1)}\n{textwrap.fill(body, 64)}\n{m.group(3)}"
+          for line in k.splitlines():
+              if line.strip():
+                  print(f"::add-mask::{line}", flush=True)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write("pem<<__HERMES_PEM_EOF__\n" + k + "\n__HERMES_PEM_EOF__\n")
+              fh.write(f"ready={'true' if k and 'BEGIN' in k else 'false'}\n")
+          PY
+
+      - name: Generate Bot Token
+        id: bot-token
+        if: steps.norm-key.outputs.ready == 'true' && secrets.BOT_APP_ID != ''
+        uses: actions/create-github-app-token@v3
+        continue-on-error: true
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ steps.norm-key.outputs.pem }}
+
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          token: ${{ steps.bot-token.outputs.token || secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Rebase or Update Open Bot PRs
+        env:
+          GH_TOKEN: ${{ steps.bot-token.outputs.token || secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import urllib.error
+          import urllib.request
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+          headers = {
+              "Authorization": f"Bearer {token}",
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+
+          def api(method: str, path: str, body: dict | None = None) -> dict | list:
+              data = json.dumps(body).encode("utf-8") if body is not None else None
+              req = urllib.request.Request(
+                  f"https://api.github.com{path}",
+                  data=data,
+                  headers=headers,
+                  method=method,
+              )
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  raw = resp.read().decode("utf-8")
+                  return json.loads(raw) if raw else {}
+
+          subprocess.run(["git", "config", "user.name", "faserf-hermes-agent[bot]"], check=True)
+          subprocess.run(
+              ["git", "config", "user.email", "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"],
+              check=True,
+          )
+          subprocess.run(["git", "fetch", "origin", "main"], check=True)
+
+          prs = api("GET", f"/repos/{repo}/pulls?state=open&base=main&per_page=50")
+          if not isinstance(prs, list) or not prs:
+              print("No open PRs targeting main.")
+              raise SystemExit(0)
+
+          for pr in prs:
+              num = pr["number"]
+              head_ref = pr["head"]["ref"]
+              head_repo = (pr["head"].get("repo") or {}).get("full_name", "")
+              author = (pr.get("user") or {}).get("login", "")
+              is_bot = (
+                  author.endswith("[bot]")
+                  or author.startswith("faserf-hermes")
+                  or head_ref.startswith(("chore/catalog-", "chore/standardize-", "renovate/"))
+              )
+              if not is_bot or head_repo != repo:
+                  continue
+
+              detail = api("GET", f"/repos/{repo}/pulls/{num}")
+              state = detail.get("mergeable_state", "")
+              print(f"PR #{num} ({head_ref}) mergeable_state={state}")
+              if state in ("clean", "has_hooks", "unstable"):
+                  continue
+
+              if state == "behind":
+                  try:
+                      api("PUT", f"/repos/{repo}/pulls/{num}/update-branch", {"expected_head_sha": detail["head"]["sha"]})
+                      print(f"Updated PR #{num} via update-branch API.")
+                      continue
+                  except urllib.error.HTTPError as err:
+                      print(f"update-branch failed for PR #{num}: {err.code}")
+
+              # Attempt automated rebase + catalog doc regeneration for conflicting branches
+              subprocess.run(["git", "fetch", "origin", head_ref], check=False)
+              chk = subprocess.run(["git", "checkout", "-B", head_ref, f"origin/{head_ref}"], check=False)
+              if chk.returncode != 0:
+                  continue
+              reb = subprocess.run(["git", "rebase", "origin/main"], capture_output=True, text=True)
+              if reb.returncode != 0:
+                  subprocess.run(["git", "rebase", "--abort"], check=False)
+                  mrg = subprocess.run(["git", "merge", "origin/main", "--no-edit"], capture_output=True, text=True)
+                  if mrg.returncode != 0:
+                      # Auto-resolve SUPPORTED_INTEGRATIONS.md by regenerating from catalog
+                      subprocess.run(["git", "checkout", "--theirs", "SUPPORTED_INTEGRATIONS.md"], check=False)
+                      subprocess.run(["python3", "script/generate_supported_docs.py"], check=False)
+                      subprocess.run(["git", "add", "SUPPORTED_INTEGRATIONS.md"], check=False)
+                      commit_res = subprocess.run(["git", "commit", "--no-edit"], capture_output=True, text=True)
+                      if commit_res.returncode != 0:
+                          subprocess.run(["git", "merge", "--abort"], check=False)
+                          print(f"Skipping PR #{num}: unresolvable conflict.")
+                          continue
+              push = subprocess.run(["git", "push", "--force-with-lease", "origin", head_ref], capture_output=True, text=True)
+              print(f"Rebased/updated PR #{num} rc={push.returncode}")
+          PY
