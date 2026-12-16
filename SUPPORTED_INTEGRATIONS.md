@@ -7,13 +7,14 @@ Every integration and Supervisor add-on listed below is validated by HA Sentinel
 > [!NOTE]
 > **100% Automatic `FaserF/*` Support:** Any installed Home Assistant custom integration whose `manifest.json` points to `github.com/FaserF/*` is automatically treated as officially supported—even brand-new repositories before they appear in this catalog.
 
-## Custom Integrations (5)
+## Custom Integrations (6)
 
 | Repository | Domain | Visibility | Features | Status |
 |---|---|---|---|---|
 | [FaserF/ha-aldi](https://github.com/FaserF/ha-aldi) | `aldi` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 | [FaserF/ha-openwrt](https://github.com/FaserF/ha-openwrt) | `openwrt` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 | [FaserF/ha-speedport](https://github.com/FaserF/ha-speedport) | `speedport` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
+| [FaserF/ha-tado_aa](https://github.com/FaserF/ha-tado_aa) | `tado_aa` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 | [FaserF/ha-tasmota-update](https://github.com/FaserF/ha-tasmota-update) | `tasmota_fwupdate` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 | [FaserF/ha-webserver](https://github.com/FaserF/ha-webserver) | `webserver_app` | public | `automated_error_reporting`, `diagnostic_reporting`, `issue_notifications` | active |
 
