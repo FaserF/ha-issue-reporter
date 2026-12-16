@@ -70,8 +70,6 @@ class GitHubClient:
 
     async def async_refresh_rate_limit(self) -> int | None:
         """Fetch /rate_limit to populate core_remaining when not yet known."""
-        if not self._auth.is_configured:
-            return None
         try:
             token, _ = await self._auth.async_get_token_for_repo(
                 "FaserF", "ha-sentinel"
