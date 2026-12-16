@@ -50,6 +50,22 @@
       "updated_at": "2026-12-15T14:45:01.166183+00:00"
     },
     {
+      "repository": "FaserF/ha-tado_aa",
+      "domain": "tado_aa",
+      "name": "Tado Auto-Assist",
+      "owner": "FaserF",
+      "visibility": "public",
+      "features": [
+        "automated_error_reporting",
+        "diagnostic_reporting",
+        "issue_notifications"
+      ],
+      "status": "active",
+      "superseded_by": null,
+      "added_at": "2026-12-16T07:29:51.600863+00:00",
+      "updated_at": "2026-12-16T07:29:51.600863+00:00"
+    },
+    {
       "repository": "FaserF/ha-tasmota-update",
       "domain": "tasmota_fwupdate",
       "name": "Tasmota Firmware Update",
