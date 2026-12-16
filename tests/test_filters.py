@@ -186,6 +186,22 @@ def test_real_ha_draft_false_positives_ignored() -> None:
             "addon:edfe50eb_whatsapp",
             "❌ WhatsApp server rejected message with error: 479",
         ),
+        (
+            "addon:605cee21_paseo",
+            "[01:29:19] ERROR: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+        ),
+        (
+            "addon:605cee21_paseo",
+            "[01:29:19] ERROR: ⚠️ This App has failed to start 3 times consecutively.",
+        ),
+        (
+            "addon:605cee21_paseo",
+            "OpenCode event stream connection failed; retrying: {'type': 'Error'}",
+        ),
+        (
+            "addon:605cee21_dbf",
+            "[2026-12-14 16:14:13.54826] [197] [error] Worker 406 has no heartbeat (50 seconds), restarting",
+        ),
     ]
     for target_key, msg in false_positives:
         ignored, _reason = flt.should_ignore(_event(target_key, msg))

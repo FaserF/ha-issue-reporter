@@ -115,6 +115,19 @@ LIFECYCLE_PATTERNS: tuple[re.Pattern[str], ...] = (
         r"EMERGENCY LOAD SHEDDING ACTIVATED|temporarily suspended to prevent system freeze",
         re.IGNORECASE,
     ),
+    re.compile(r"[\u2500-\u257f]{5,}"),
+    re.compile(
+        r"This App has failed to start \d+ times consecutively",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"event stream connection failed;\s*retrying:",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"Worker \d+ has no heartbeat \(\d+ seconds\)",
+        re.IGNORECASE,
+    ),
 )
 
 

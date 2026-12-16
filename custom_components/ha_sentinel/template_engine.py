@@ -66,6 +66,19 @@ def _match_dropdown_option(options: list[str], candidates: list[str]) -> str:
     return options[0]
 
 
+_TITLE_NOISE_PREFIX_RE = re.compile(
+    r"^(?:"
+    r"\[?\d{4}[-/]\d{2}[-/]\d{2}(?:[T\s]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?\]?\s*|"
+    r"\[\d{2}:\d{2}:\d{2}\]\s*|"
+    r"\[\d+\]\s*|"
+    r"\[(?:CRITICAL|FATAL|CRIT|ERROR|ERR|WARNING|WARN)\]\s*|"
+    r"(?:CRITICAL|FATAL|CRIT|ERROR|ERR|WARNING|WARN)\s*[:|-]\s*|"
+    r"[⚠️🚨❌🔥🛑❗]+\s*"
+    r")+",
+    re.IGNORECASE,
+)
+
+
 def _build_concise_summary(message: str, exc_type: str) -> str:
     """Create a concise one-line title summary from sanitized error text."""
     first_line = next(
@@ -73,11 +86,15 @@ def _build_concise_summary(message: str, exc_type: str) -> str:
         "Unexpected error",
     )
     first_line = re.sub(r"\s+", " ", first_line)
-    if exc_type and exc_type.lower() not in first_line.lower():
-        summary = f"{exc_type}: {first_line}"
+    cleaned = _TITLE_NOISE_PREFIX_RE.sub("", first_line).strip() or first_line
+    if exc_type and exc_type.lower() not in cleaned.lower():
+        summary = f"{exc_type}: {cleaned}"
     else:
-        summary = first_line
-    return summary[:88].rstrip(" .:-")
+        summary = cleaned
+    if len(summary) <= 88:
+        return summary.rstrip(" .:-")
+    truncated = summary[:88].rsplit(" ", 1)[0]
+    return (truncated if len(truncated) >= 40 else summary[:88]).rstrip(" .:-,;")
 
 
 def _select_bug_template(
@@ -365,6 +382,7 @@ class IssueTemplateEngine:
             logs_parts.append(sanitized_traceback)
         logs_block = "\n".join(logs_parts).strip()
 
+        clean_summary = _build_concise_summary(sanitized_message, event.exception_type)
         target_kind_label = (
             "Supervisor add-on" if target.kind == TARGET_ADDON else "custom integration"
         )
@@ -375,8 +393,18 @@ class IssueTemplateEngine:
             f"- **Version:** `{target.version}` (channel: `{target.channel}`)",
             f"- **Logger:** `{event.logger_name}`",
             f"- **Occurrences:** `{occurrences}` (first: `{first_seen}`, last: `{last_seen}`)",
-            f"- **Summary:** {sanitized_message.splitlines()[0][:240]}",
+            f"- **Summary:** {clean_summary}",
         ]
+        if event.exception_type:
+            problem_lines.append(f"- **Exception / Fault:** `{event.exception_type}`")
+        if event.location:
+            problem_lines.append(f"- **Source Location:** `{event.location}`")
+        if classification_category:
+            problem_lines.append(f"- **Category:** `{classification_category}`")
+        if "restart loop" in sanitized_message.lower():
+            problem_lines.append(
+                "- **Triage Hint:** Add-on entered a startup restart loop; inspect the surrounding log context below for the initial crash cause."
+            )
         if regression_of:
             problem_lines.append(
                 f"- **Regression Notice:** Previously closed in #{regression_of}, still occurring on `{target.version}`."
@@ -478,6 +506,16 @@ class IssueTemplateEngine:
         if eco_excerpt:
             body_sections.append(
                 f"### Correlated Companion Service Logs\n\n```text\n{eco_excerpt}\n```"
+            )
+
+        ctx_lines = [ln for ln in (event.context_lines or []) if ln.strip()]
+        if ctx_lines:
+            ctx_block = "\n".join(ctx_lines[-20:])
+            body_sections.append(
+                "<details>\n"
+                f"<summary>📋 Surrounding Log Context ({len(ctx_lines)} lines)</summary>\n\n"
+                f"```text\n{ctx_block}\n```\n"
+                "</details>"
             )
 
         monorepo_prefix = f"[{target.short_name}] " if target.is_monorepo else ""

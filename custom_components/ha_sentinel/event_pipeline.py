@@ -108,6 +108,9 @@ async def _async_process_event_inner(
 
     msg_res = coord.redactor.redact(event.message)
     tb_res = coord.redactor.redact(event.traceback)
+    redacted_ctx = [
+        coord.redactor.redact(line).text for line in (event.context_lines or [])
+    ]
     sanitized_event = LogEvent(
         target_key=event.target_key,
         kind=event.kind,
@@ -119,6 +122,7 @@ async def _async_process_event_inner(
         exception_type=event.exception_type,
         location=event.location,
         timestamp=event.timestamp,
+        context_lines=redacted_ctx,
     )
 
     fp = compute_fingerprint(target, sanitized_event)

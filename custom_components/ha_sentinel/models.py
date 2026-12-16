@@ -165,6 +165,7 @@ class LogEvent:
     exception_type: str = ""
     location: str = ""
     timestamp: str = ""
+    context_lines: list[str] = field(default_factory=list)
 
 
 @dataclass

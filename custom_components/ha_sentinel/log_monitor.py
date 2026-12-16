@@ -74,6 +74,9 @@ _UNPREFIXED_ADDON_ERROR_RE = re.compile(
     re.IGNORECASE,
 )
 _BENIGN_FAILED_ZERO_RE = re.compile(r"\bfailed\s*[:=]\s*0\b", re.IGNORECASE)
+_DECORATIVE_LINE_RE = re.compile(
+    r"^(?:\[?\d{2}:\d{2}:\d{2}\]?\s*)?(?:ERROR|WARN(?:ING)?|CRITICAL|FATAL)?\s*[:|-]?\s*[\s\u2500-\u257f\-=*~_:|/\\#•·⚠️🚨❌]+$"
+)
 _STACK_START_RE = re.compile(
     r"^(?:Traceback \(most recent call last\):|UnhandledPromiseRejection|panic:|fatal error:)",
     re.IGNORECASE,
@@ -387,6 +390,14 @@ def parse_addon_log_lines(
 
     events: list[LogEvent] = []
     pending_text: dict[str, Any] | None = None
+    cleaned_lines = [
+        _ANSI_ESCAPE_RE.sub("", raw).rstrip("\r\n") for raw in raw_text.splitlines()
+    ]
+
+    def _context_slice(idx: int) -> list[str]:
+        start = max(0, idx - 10)
+        end = min(len(cleaned_lines), idx + 6)
+        return [ln for ln in cleaned_lines[start:end] if ln.strip()]
 
     def _flush_pending() -> None:
         nonlocal pending_text
@@ -405,14 +416,14 @@ def parse_addon_log_lines(
                 traceback=tb_text,
                 exception_type=_extract_exception_type(msg, tb_text),
                 timestamp=datetime.now(UTC).isoformat(),
+                context_lines=_context_slice(pending_text["line_idx"]),
             )
         )
         pending_text = None
 
-    for raw in raw_text.splitlines():
-        clean = _ANSI_ESCAPE_RE.sub("", raw).rstrip("\r\n")
+    for line_idx, clean in enumerate(cleaned_lines):
         stripped = clean.strip()
-        if not stripped:
+        if not stripped or _DECORATIVE_LINE_RE.match(stripped):
             continue
 
         line_hash = hashlib.sha1(stripped.encode("utf-8", errors="ignore")).hexdigest()[
@@ -451,6 +462,7 @@ def parse_addon_log_lines(
                             traceback=stack,
                             exception_type=_extract_exception_type(msg, stack),
                             timestamp=datetime.now(UTC).isoformat(),
+                            context_lines=_context_slice(line_idx),
                         )
                     )
             continue
@@ -470,6 +482,7 @@ def parse_addon_log_lines(
                     "severity": sev_str,
                     "message": stripped,
                     "tb_lines": [],
+                    "line_idx": line_idx,
                 }
         elif (
             _UNPREFIXED_ADDON_ERROR_RE.match(stripped)
@@ -481,6 +494,7 @@ def parse_addon_log_lines(
                 "severity": "ERROR",
                 "message": stripped,
                 "tb_lines": [],
+                "line_idx": line_idx,
             }
         elif _STACK_START_RE.match(stripped) and logging.ERROR >= min_levelno:
             pending_text = {
@@ -488,6 +502,7 @@ def parse_addon_log_lines(
                 "severity": "ERROR",
                 "message": stripped,
                 "tb_lines": [],
+                "line_idx": line_idx,
             }
 
     _flush_pending()

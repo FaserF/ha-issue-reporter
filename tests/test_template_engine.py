@@ -424,3 +424,61 @@ body:
     assert "### Connection Method\n\nubus" in r_ow.body
     assert "### Diagnostics\n\n- Home Assistant Core:" in r_ow.body
     assert "Detected Device / Model: `GL.iNet GL-MT6000`" in r_ow.body
+
+
+async def test_title_noise_stripping_and_context_lines(hass) -> None:
+    """Test that timestamps/emojis are stripped from titles and context lines render."""
+    from custom_components.ha_sentinel.template_engine import _build_concise_summary
+
+    summary = _build_concise_summary(
+        "[01:29:19] ERROR: 🚨 RESTART LOOP DETECTED! Service crashed unexpectedly",
+        "",
+    )
+    assert not summary.startswith("[01:29:19]")
+    assert "ERROR:" not in summary
+    assert "🚨" not in summary
+    assert summary.startswith("RESTART LOOP DETECTED!")
+
+    github = MagicMock()
+    github.async_fetch_bug_templates = AsyncMock(return_value=[])
+    engine = IssueTemplateEngine(github)
+    target = TargetInfo(
+        target_key="addon:605cee21_paseo",
+        kind="addon",
+        identifier="605cee21_paseo",
+        short_name="paseo",
+        name="Paseo",
+        version="0.3.5",
+        repo_owner="FaserF",
+        repo_name="hassio-addons",
+        repo_url="https://github.com/FaserF/hassio-addons",
+        is_monorepo=True,
+    )
+    ev = LogEvent(
+        target_key="addon:605cee21_paseo",
+        kind="addon",
+        logger_name="addon.paseo",
+        severity="ERROR",
+        levelno=logging.ERROR,
+        message="[01:29:19] ERROR: 🚨 RESTART LOOP DETECTED!",
+        context_lines=["[01:29:18] INFO: Starting server", "[01:29:19] ERROR: 🚨 RESTART LOOP DETECTED!"],
+    )
+    with patch(
+        "custom_components.ha_sentinel.template_engine.async_get_system_info",
+        return_value={"hassio": True, "installation_type": "Home Assistant OS"},
+    ):
+        rendered = await engine.async_render_issue(
+            hass,
+            target,
+            ev,
+            sanitized_message=ev.message,
+            sanitized_traceback="",
+            fingerprint="deadbeef12345678",
+            occurrences=2,
+            first_seen="t1",
+            last_seen="t2",
+            classification_category="code_bug",
+        )
+    assert rendered.title == "[Bug]: [paseo] RESTART LOOP DETECTED!"
+    assert "Surrounding Log Context (2 lines)" in rendered.body
+    assert "Triage Hint:" in rendered.body
