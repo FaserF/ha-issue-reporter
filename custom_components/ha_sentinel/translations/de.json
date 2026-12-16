@@ -85,7 +85,8 @@
       }
     },
     "progress": {
-      "wait_device_flow": "Waiting for GitHub Device Flow authorization at {verification_uri} with code {user_code}..."
+      "wait_device_flow": "Waiting for GitHub Device Flow authorization at {verification_uri} with code {user_code}...",
+      "connecting": "Verbindung wird hergestellt und Konfiguration wird geprüft..."
     },
     "error": {
       "invalid_auth": "GitHub rejected the provided token.",

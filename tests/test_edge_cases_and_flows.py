@@ -145,6 +145,10 @@ async def test_coordinator_edge_outcomes_and_state_persistence(
     form = await flow.async_step_init()
     assert form["type"] == "form"
     done = await flow.async_step_init({"action": "dismiss"})
+    if done.get("step_id") == "privacy":
+        done = await hass.config_entries.flow.async_configure(
+            done["flow_id"], {"privacy_accepted": True}
+        )
     assert done["type"] == "create_entry"
 
     # Persist and verify reload restores stats
