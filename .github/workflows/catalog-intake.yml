@@ -183,6 +183,10 @@ jobs:
 
           Closes #${ISSUE_NUM}
 
+          ### Controls
+          - [ ] <!-- rebase-check -->If you want to rebase/retry this PR, check this box
+          - [ ] <!-- automerge-check -->Enable auto-merge once all checks pass
+
           <!-- ha-sentinel:catalog-meta action=${ACTION} type=${TYPE} repo=${REPO} domain=${DOMAIN} visibility=${VISIBILITY} issue=${ISSUE_NUM} -->
           EOF
           )
