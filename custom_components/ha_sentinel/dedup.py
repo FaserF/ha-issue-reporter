@@ -22,6 +22,9 @@ from .const import (
 )
 from .github_client import GitHubClient
 from .models import DuplicateMatch, LogEvent, TargetInfo
+from .shared_specs import load_shared_spec
+
+_DEDUP_SPEC = load_shared_spec("dedup-spec.json")
 
 _VOLATILE_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (
@@ -48,6 +51,8 @@ _VOLATILE_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 _STOPWORDS: frozenset[str] = frozenset(
+    _DEDUP_SPEC.get("similarity_stopwords", [])
+) | frozenset(
     {
         "error",
         "warning",

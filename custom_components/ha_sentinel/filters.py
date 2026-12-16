@@ -19,115 +19,67 @@ from .const import (
     LOGGER,
 )
 from .models import LogEvent, TargetOverride
+from .shared_specs import compile_regex_list, load_shared_spec
+
+_FILTER_SPEC = load_shared_spec("error-filters.json")
 
 NETWORK_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"\bClientConnector(?:Error|DNSError)\b", re.IGNORECASE),
-    re.compile(
-        r"\b(?:ClientOSError|ServerDisconnectedError|ClientTimeout)\b", re.IGNORECASE
-    ),
-    re.compile(
-        r"\b(?:ConnectionRefusedError|ConnectionResetError|BrokenPipeError)\b",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\b(?:socket\.gaierror|TimeoutError|asyncio\.TimeoutError)\b", re.IGNORECASE
-    ),
-    re.compile(
-        r"Name or service not known|Temporary failure in name resolution", re.IGNORECASE
-    ),
-    re.compile(
-        r"Cannot connect to host|Host is unreachable|Network is unreachable|No route to host",
-        re.IGNORECASE,
-    ),
-    re.compile(r"context deadline exceeded|Client\.Timeout exceeded", re.IGNORECASE),
-    re.compile(
-        r"(?:status(?:\s+code)?|HTTP(?:\s+Error)?|error)\s*['\":\s]*(?:502|503|504)\b",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\b(?:Bad Gateway|Service Unavailable|Gateway Timeout)\b", re.IGNORECASE
-    ),
-    re.compile(
-        r"Unable to discover the device|is not reachable|Connection error (?:updating|fetching)",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"Timeout connecting to\b|timed out while\b|\[Errno (?:101|104|110|111|113)\]",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\((?:101|104|110|111|113):\s*(?:Connection reset|Connection refused|Connection timed out|No route to host|Network is unreachable)",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"SSL_(?:write|read|do_handshake)\(\)\s+failed|SSL:\s*RECORD_LAYER_FAILURE|upstream prematurely closed connection|while connecting to upstream|while sending to client",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r'open\(\)\s+"[^"]+"\s+failed\s+\(2:\s*No such file or directory\)',
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\b(?:Error|Timeout(?:\s+error)?)\s+(?:communicating with|connecting to|fetching)\b|\bRequest timeout\b|\bConnection timeout\b|\bi/o timeout\b|\bdial tcp\b|Network error contacting\b|\bTimeout fetching\b",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\berror in sending keep\s*alive\b|\btimed out waiting for message\b|\bstream errored out\b|WhatsApp server rejected message with error:\s*\d+\b",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\bAttempt \d+ failed (?:fetching|updating|connecting)\b|\bBackground (?:provider )?refresh failed\b|\bConnection closed event received\b",
-        re.IGNORECASE,
-    ),
+    compile_regex_list(_FILTER_SPEC.get("network", []))
+    + (
+        re.compile(
+            r'open\(\)\s+"[^"]+"\s+failed\s+\(2:\s*No such file or directory\)',
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\berror in sending keep\s*alive\b|\btimed out waiting for message\b|\bstream errored out\b|WhatsApp server rejected message with error:\s*\d+\b",
+            re.IGNORECASE,
+        ),
+    )
 )
 
 AUTH_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(
-        r"\b(?:ConfigEntryAuthFailed|InvalidAuth|AuthenticationError)\b", re.IGNORECASE
-    ),
-    re.compile(
-        r"(?:HTTP(?:\s+Error)?|status(?:\s+code)?)\s*['\":\s]*(?:401|403)\b",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"INVALID USERNAME/PASSWORD|Invalid credentials|Authentication failed",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"session expired|token expired|invalid_grant|unauthorized", re.IGNORECASE
-    ),
-    re.compile(r"Please re-authenticate", re.IGNORECASE),
+    compile_regex_list(_FILTER_SPEC.get("auth", []))
+    + (
+        re.compile(
+            r"INVALID USERNAME/PASSWORD|Invalid credentials|Authentication failed",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"session expired|token expired|invalid_grant|unauthorized", re.IGNORECASE
+        ),
+        re.compile(r"Please re-authenticate", re.IGNORECASE),
+    )
 )
 
-RATE_LIMIT_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(
-        r"(?:HTTP(?:\s+Error)?|status(?:\s+code)?)\s*['\":\s]*429\b", re.IGNORECASE
-    ),
-    re.compile(r"\bToo Many Requests\b|rate limit exceeded", re.IGNORECASE),
+RATE_LIMIT_PATTERNS: tuple[re.Pattern[str], ...] = compile_regex_list(
+    _FILTER_SPEC.get("rate_limit", [])
 )
 
 LIFECYCLE_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(
-        r"\bCancelledError\b|Task was destroyed|Event loop is closed", re.IGNORECASE
-    ),
-    re.compile(r"Home Assistant is shutting down", re.IGNORECASE),
-    re.compile(
-        r"EMERGENCY LOAD SHEDDING ACTIVATED|temporarily suspended to prevent system freeze",
-        re.IGNORECASE,
-    ),
-    re.compile(r"[\u2500-\u257f]{5,}"),
-    re.compile(
-        r"This App has failed to start \d+ times consecutively",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"event stream connection failed;\s*retrying:",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"Worker \d+ has no heartbeat \(\d+ seconds\)",
-        re.IGNORECASE,
-    ),
+    compile_regex_list(_FILTER_SPEC.get("lifecycle", []))
+    + (
+        re.compile(
+            r"\bCancelledError\b|Task was destroyed|Event loop is closed", re.IGNORECASE
+        ),
+        re.compile(r"Home Assistant is shutting down", re.IGNORECASE),
+        re.compile(
+            r"EMERGENCY LOAD SHEDDING ACTIVATED|temporarily suspended to prevent system freeze",
+            re.IGNORECASE,
+        ),
+        re.compile(r"[\u2500-\u257f]{5,}"),
+        re.compile(
+            r"This App has failed to start \d+ times consecutively",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"event stream connection failed;\s*retrying:",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"Worker \d+ has no heartbeat \(\d+ seconds\)",
+            re.IGNORECASE,
+        ),
+    )
 )
 
 

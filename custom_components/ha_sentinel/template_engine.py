@@ -16,6 +16,9 @@ from .dedup import is_dev_or_edge
 from .github_client import GitHubClient
 from .ha_context import collect_ha_target_context
 from .models import LogEvent, RenderedIssue, TargetInfo
+from .shared_specs import load_shared_spec
+
+_TEMPLATE_SPEC = load_shared_spec("template-conventions.json")
 
 
 def _infer_install_type(sys_info: dict[str, Any]) -> str:
@@ -67,14 +70,10 @@ def _match_dropdown_option(options: list[str], candidates: list[str]) -> str:
 
 
 _TITLE_NOISE_PREFIX_RE = re.compile(
-    r"^(?:"
-    r"\[?\d{4}[-/]\d{2}[-/]\d{2}(?:[T\s]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?\]?\s*|"
-    r"\[\d{2}:\d{2}:\d{2}\]\s*|"
-    r"\[\d+\]\s*|"
-    r"\[(?:CRITICAL|FATAL|CRIT|ERROR|ERR|WARNING|WARN)\]\s*|"
-    r"(?:CRITICAL|FATAL|CRIT|ERROR|ERR|WARNING|WARN)\s*[:|-]\s*|"
-    r"[⚠️🚨❌🔥🛑❗]+\s*"
-    r")+",
+    str(
+        _TEMPLATE_SPEC.get("title_noise_prefix_pattern")
+        or r"^(?:\[(?:CRITICAL|FATAL|CRIT|ERROR|ERR|WARNING|WARN)\]\s*)+"
+    ),
     re.IGNORECASE,
 )
 
