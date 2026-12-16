@@ -143,7 +143,7 @@ SENSORS: tuple[SentinelSensorDescription, ...] = (
         key="instance_id",
         translation_key="instance_id",
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda c: c.instance_id or None,
+        value_fn=lambda c: c.instance_id or "initializing",
     ),
     SentinelSensorDescription(
         key="leak_guard_blocks",

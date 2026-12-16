@@ -50,9 +50,13 @@ export class HaSentinelPanel extends LitElement {
   `,
   ];
 
-  protected updated(changed: Map<string, unknown>): void {
+  protected willUpdate(changed: Map<string, unknown>): void {
     if (changed.has("hass") && this.hass && !this._snap && !this._busy) {
-      void this._load();
+      queueMicrotask(() => {
+        if (this.hass && !this._snap && !this._busy) {
+          void this._load();
+        }
+      });
     }
   }
 

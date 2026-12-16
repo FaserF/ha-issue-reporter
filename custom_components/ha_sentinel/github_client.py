@@ -68,6 +68,23 @@ class GitHubClient:
     def rate_limit_reset(self, value: int | None) -> None:
         self._limits.core_reset = value
 
+    async def async_refresh_rate_limit(self) -> int | None:
+        """Fetch /rate_limit to populate core_remaining when not yet known."""
+        try:
+            token, _ = await self._auth.async_get_token_for_repo(
+                "FaserF", "ha-sentinel"
+            )
+            data = await self._request_json("GET", "/rate_limit", token=token)
+            if isinstance(data, dict):
+                core = (data.get("resources") or {}).get("core") or {}
+                if isinstance(core, dict) and core.get("remaining") is not None:
+                    self._limits.core_remaining = int(core["remaining"])
+                if isinstance(core, dict) and core.get("reset") is not None:
+                    self._limits.core_reset = int(core["reset"])
+        except Exception as err:
+            LOGGER.debug("Rate limit pre-fetch skipped: %s", err)
+        return self._limits.core_remaining
+
     @property
     def is_circuit_open(self) -> bool:
         return self._limits.is_circuit_open
