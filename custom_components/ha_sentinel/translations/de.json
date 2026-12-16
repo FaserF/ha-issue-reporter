@@ -75,6 +75,13 @@
           "github_token": "GitHub Token",
           "private_key": "Private Key (PEM)"
         }
+      },
+      "privacy": {
+        "title": "Datenverarbeitung & Datenschutz",
+        "description": "**{integration_name}** — Transparenz-Übersicht:\n\n- **Verarbeitete Daten:** {data_scope}\n- **Ziel:** {destination}\n- **Aktualisierung:** {frequency}\n- **Lokale Speicherung:** {storage}",
+        "data": {
+          "privacy_accepted": "Ich habe die Datenverarbeitung verstanden und akzeptiere sie"
+        }
       }
     },
     "progress": {
@@ -84,7 +91,10 @@
       "invalid_auth": "GitHub rejected the provided token.",
       "invalid_app_auth": "GitHub App ID, Installation ID, or PEM private key could not be verified.",
       "device_flow_error": "Could not initiate or complete GitHub OAuth Device Flow.",
-      "untested_repo_confirmation_required": "You must explicitly confirm the untested-repository risk warning before enabling automated reporting for an unlisted repository."
+      "untested_repo_confirmation_required": "You must explicitly confirm the untested-repository risk warning before enabling automated reporting for an unlisted repository.",
+      "privacy_required": "Bitte bestätige den Datenschutzhinweis, um fortzufahren.",
+      "cannot_connect": "Verbindung fehlgeschlagen. Bitte Host, Netzwerk oder Dienst prüfen.",
+      "unknown": "Ein unerwarteter Fehler ist aufgetreten."
     },
     "abort": {
       "already_configured": "HA Sentinel is already configured.",

@@ -8,7 +8,6 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.config_entries import (
     ConfigEntry,
-    ConfigFlow,
     ConfigFlowResult,
     ConfigSubentryFlow,
     OptionsFlow,
@@ -32,6 +31,7 @@ from .auth import (
     async_validate_github_app,
     async_validate_pat,
 )
+from .config_flow_base import BaseConfigFlow
 from .const import (
     AUTH_DEVICE_FLOW,
     AUTH_GITHUB_APP,
@@ -78,7 +78,7 @@ from .profiles import DEFAULT_PROFILES
 from .subentry_flow import RepositorySubentryFlow
 
 
-class HaSentinelConfigFlow(ConfigFlow, domain=DOMAIN):
+class HaSentinelConfigFlow(BaseConfigFlow, domain=DOMAIN):
     """Handle initial setup, universal integration discovery, reauth, and subentries."""
 
     VERSION = 1
@@ -524,7 +524,7 @@ class HaSentinelConfigFlow(ConfigFlow, domain=DOMAIN):
                     ),
                 }
             )
-            return self.async_create_entry(
+            return await self.async_finish_with_privacy(
                 title=f"{INTEGRATION_NAME} ({owner})",
                 data=self._data,
                 options=self._options,
