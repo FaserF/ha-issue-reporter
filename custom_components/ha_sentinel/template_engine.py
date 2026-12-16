@@ -85,7 +85,15 @@ def _build_concise_summary(message: str, exc_type: str) -> str:
         "Unexpected error",
     )
     first_line = re.sub(r"\s+", " ", first_line)
+    # Remove leading timestamps like [01:23:45]
+    first_line = re.sub(r"^\[\d{2}:\d{2}:\d{2}\]\s*", "", first_line)
+    # Remove leading emojis or non‑alphanumeric symbols
+    first_line = re.sub(r"^[^\w\s]+", "", first_line)
     cleaned = _TITLE_NOISE_PREFIX_RE.sub("", first_line).strip() or first_line
+    # Strip leading severity words like ERROR:, WARN:, etc.
+    cleaned = re.sub(r"^(?:CRITICAL|FATAL|CRIT|ERROR|ERR|WARNING|WARN)[:\s]+", "", cleaned, flags=re.IGNORECASE)
+    # Remove any non‑ASCII characters (e.g., emojis) to ensure clean titles
+    cleaned = re.sub(r"[^\x00-\x7F]+", "", cleaned).strip()
     if exc_type and exc_type.lower() not in cleaned.lower():
         summary = f"{exc_type}: {cleaned}"
     else:
