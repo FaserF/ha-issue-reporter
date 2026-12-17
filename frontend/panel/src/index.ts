@@ -271,8 +271,6 @@ export class HaSentinelPanel extends LitElement {
         host: this,
         title: "HA Sentinel",
         icon,
-        showBack: this._tab !== "triage",
-        onBack: () => (this._tab = "triage"),
         actions: html`
           <button class="ha-icon-btn" title="Security Scan" aria-label="Security Scan" ?disabled=${this._busy} @click=${() => this._action({ type: "ha_sentinel/run_security_scan" }, "Security scan finished.")}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 11h-2V7h2v6zm0 4h-2v-2h2v2z"/></svg>
@@ -287,12 +285,20 @@ export class HaSentinelPanel extends LitElement {
           ? renderSkeletonCards(4, 90)
           : html`
               ${this._tab !== "system"
-                ? renderHeroCard({
-                    eyebrow: `Instance ${this._snap.instance_id || "default"}`,
-                    value: `${s?.pending_drafts ?? 0} Pending Drafts`,
-                    subtitle: `Submitted: ${s?.submitted ?? 0} · Suppressed: ${s?.suppressed ?? 0} · Security: ${s?.security_findings ?? 0}`,
-                    badge: renderStatusPill(this._snap.options.dry_run ? "Dry Run" : "Live", this._snap.options.dry_run ? "warn" : "pos"),
-                  })
+                ? html`
+                    ${renderHeroCard({
+                      eyebrow: `Instance ${this._snap.instance_id || "default"}`,
+                      value: `${s?.pending_drafts ?? 0} Pending Drafts`,
+                      subtitle: `Submitted: ${s?.submitted ?? 0} · Suppressed: ${s?.suppressed ?? 0} · Security: ${s?.security_findings ?? 0}`,
+                      badge: renderStatusPill(this._snap.options?.dry_run ? "Dry Run" : "Live", this._snap.options?.dry_run ? "warn" : "pos"),
+                    })}
+                    <div class="ha-kpi-grid">
+                      <div class="ha-glass-card stat"><div class="v" style="font-size:1.35rem;font-weight:800;color:var(--accent)">${s?.pending_drafts ?? 0}</div><div class="k" style="font-size:0.76rem;color:var(--muted)">Pending Drafts</div></div>
+                      <div class="ha-glass-card stat"><div class="v" style="font-size:1.35rem;font-weight:800;color:var(--accent)">${s?.submitted ?? 0}</div><div class="k" style="font-size:0.76rem;color:var(--muted)">Submitted</div></div>
+                      <div class="ha-glass-card stat"><div class="v" style="font-size:1.35rem;font-weight:800;color:var(--accent)">${s?.security_findings ?? 0}</div><div class="k" style="font-size:0.76rem;color:var(--muted)">Security Findings</div></div>
+                      <div class="ha-glass-card stat"><div class="v" style="font-size:1.35rem;font-weight:800;color:var(--accent)">${s?.analytics_reports ?? 0}</div><div class="k" style="font-size:0.76rem;color:var(--muted)">Analytics Reports</div></div>
+                    </div>
+                  `
                 : nothing}
               ${this._tab === "triage" || this._tab === "security"
                 ? renderSearchFilterBar({ query: this._query, placeholder: "Filter by repo, domain, or title...", onQueryChange: (v) => (this._query = v) })
@@ -302,7 +308,7 @@ export class HaSentinelPanel extends LitElement {
                   ? filteredDrafts.map((d) => this._renderDraft(d))
                   : renderEmptyState({ title: "No Pending Drafts", subtitle: "Everything looks clean." })
                 : this._tab === "report"
-                  ? html`<ha-sentinel-report-tab .hass=${this.hass} .targets=${this._snap.targets ?? []} .dryRun=${Boolean(this._snap.options.dry_run)} @issue-submitted=${() => this._load()}></ha-sentinel-report-tab>`
+                  ? html`<ha-sentinel-report-tab .hass=${this.hass} .targets=${this._snap.targets ?? []} .dryRun=${Boolean(this._snap.options?.dry_run)} @issue-submitted=${() => this._load()}></ha-sentinel-report-tab>`
                   : this._tab === "ecosystem"
                     ? this._renderEcosystemTab()
                     : this._tab === "security"
