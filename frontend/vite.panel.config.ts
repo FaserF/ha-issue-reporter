@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import { compression } from "vite-plugin-compression2";
+import { haRepoMetaPlugin } from "./shared/vite-repo-meta.ts";
 
 export default defineConfig({
   base: "./",
@@ -10,14 +11,15 @@ export default defineConfig({
     lib: {
       entry: "panel/src/index.ts",
       formats: ["es"],
-      fileName: () => "ha-sentinel-panel.js"
+      fileName: () => "ha-sentinel-panel.js",
     },
     rollupOptions: {
-      output: { chunkFileNames: "chunks/[name]-[hash].js" }
-    }
+      output: { chunkFileNames: "chunks/[name]-[hash].js" },
+    },
   },
   plugins: [
+    haRepoMetaPlugin(),
     compression({ algorithm: "gzip", exclude: [/\.(br|gz)$/] }),
-    compression({ algorithm: "brotliCompress", exclude: [/\.(br|gz)$/] })
-  ]
+    compression({ algorithm: "brotliCompress", exclude: [/\.(br|gz)$/] }),
+  ],
 });

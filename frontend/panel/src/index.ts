@@ -1,61 +1,85 @@
-import { LitElement, css, html, svg } from "lit";
+import { LitElement, css, html, nothing, svg } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type {
-  EcosystemPair,
-  HassLike,
-  LearnedRule,
-  LocalHint,
-  PendingDraft,
-  SecurityFinding,
-  SentinelSnapshot,
-} from "../../shared/types";
-import { type HaNavItem, haPanelShellStyles, renderHaNav, renderHaTopBar } from "./ha-panel-shell";
+import repoMeta from "virtual:ha-repo-meta";
+import {
+  type AboutViewState,
+  type ConfigHassApi,
+  type ConfigViewState,
+  type HaNavItem,
+  fetchOpenGitHubIssues,
+  haAboutStyles,
+  haConfigStyles,
+  haControlStyles,
+  haPanelShellStyles,
+  haUiPrimitiveStyles,
+  haUiTokens,
+  loadIntegrationOptionsFlow,
+  renderAboutView,
+  renderConfigView,
+  renderEmptyState,
+  renderHaNav,
+  renderHaTopBar,
+  renderHeroCard,
+  renderSearchFilterBar,
+  renderSkeletonCards,
+  renderStatusPill,
+  renderToast,
+  submitIntegrationOptionsFlow,
+} from "../../shared/ha-ui";
+import type { HassLike, LearnedRule, PendingDraft, SecurityFinding, SentinelSnapshot } from "../../shared/types";
 import "./report-issue-tab";
+
+type TabId = "triage" | "report" | "ecosystem" | "security" | "rules" | "system";
 
 @customElement("ha-sentinel-panel")
 export class HaSentinelPanel extends LitElement {
-  @property({ attribute: false }) public hass?: HassLike;
-  @property({ type: Boolean }) public narrow = false;
-  @state() private _tab: "triage" | "report" | "ecosystem" | "security" | "rules" = "triage";
-  @state() private _snap?: SentinelSnapshot;
-  @state() private _busy = false;
-  @state() private _error = "";
-
   static styles = [
+    haUiTokens,
     haPanelShellStyles,
+    haUiPrimitiveStyles,
+    haControlStyles,
+    haAboutStyles,
+    haConfigStyles,
     css`
-    h3 { margin: 0 0 10px; font-size: 1rem; }
-    .sub { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; }
-    button { border: 1px solid var(--border); border-radius: 8px; padding: 7px 13px; cursor: pointer; font: inherit; background: var(--surface); color: var(--primary-text-color); }
-    button.primary { background: var(--accent); color: var(--accent-fg, #fff); border-color: transparent; }
-    button.danger { background: var(--neg); color: #fff; border-color: transparent; }
-    .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
-    @media (min-width: 640px) {
-      .stats { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
-    }
-    .stat, .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius, 12px); padding: 14px; }
-    .stat .v { font-size: 1.45rem; font-weight: 700; color: var(--accent); }
-    .stat .k { font-size: 0.78rem; color: var(--muted); }
-    .list { display: flex; flex-direction: column; gap: 12px; }
-    .meta { font-size: 0.82rem; color: var(--muted); margin: 4px 0 8px; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; margin-right: 6px; background: var(--surface-2); }
-    .sev-critical, .sev-high { background: var(--neg); color: #fff; }
-    .sev-medium { background: var(--warn); color: #111; }
-    pre { white-space: pre-wrap; background: var(--surface-2); padding: 10px; border-radius: 8px; font-size: 0.8rem; max-height: 180px; overflow: auto; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-    .toggle { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
-    .err { color: var(--neg); margin-bottom: 12px; }
-    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-    a { color: var(--accent); }
-  `,
+      pre.draft-pre {
+        white-space: pre-wrap;
+        background: var(--surface-2);
+        padding: 10px 12px;
+        border-radius: 10px;
+        font-size: 0.78rem;
+        max-height: 180px;
+        overflow: auto;
+        border: 1px solid var(--ha-ui-glass-border);
+      }
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--ha-ui-glass-border);
+      }
+      .toggle-row:last-child {
+        border-bottom: none;
+      }
+    `,
   ];
+
+  @property({ attribute: false }) public hass?: HassLike & Partial<ConfigHassApi>;
+  @property({ type: Boolean }) public narrow = false;
+  @state() private _tab: TabId = "triage";
+  @state() private _sysTab: "config" | "about" = "config";
+  @state() private _snap?: SentinelSnapshot;
+  @state() private _query = "";
+  @state() private _busy = false;
+  @state() private _msg = "";
+  @state() private _error = "";
+  @state() private _about: AboutViewState = { subTab: "overview", readmeSectionId: repoMeta.readmeSections[0]?.id ?? "overview" };
+  @state() private _cfg: ConfigViewState = { values: {} };
 
   protected willUpdate(changed: Map<string, unknown>): void {
     if (changed.has("hass") && this.hass && !this._snap && !this._busy) {
       queueMicrotask(() => {
-        if (this.hass && !this._snap && !this._busy) {
-          void this._load();
-        }
+        if (this.hass && !this._snap && !this._busy) void this._load();
       });
     }
   }
@@ -73,12 +97,13 @@ export class HaSentinelPanel extends LitElement {
     }
   }
 
-  private async _action(msg: Record<string, unknown>): Promise<void> {
+  private async _action(msg: Record<string, unknown>, okText?: string): Promise<void> {
     if (!this.hass) return;
     this._busy = true;
     this._error = "";
     try {
       await this.hass.callWS(msg);
+      if (okText) this._msg = okText;
       await this._load();
     } catch (err) {
       this._error = err instanceof Error ? err.message : String(err);
@@ -86,20 +111,57 @@ export class HaSentinelPanel extends LitElement {
     }
   }
 
-  private async _toggleOption(key: string, value: boolean): Promise<void> {
-    await this._action({ type: "ha_sentinel/update_options", options: { [key]: value } });
+  private _openSystem(sub: "config" | "about" = "config"): void {
+    this._tab = "system";
+    this._sysTab = sub;
+    if (sub === "config" && this.hass && !this._cfg.entries && !this._cfg.loading) void this._loadConfig();
+    if (sub === "about" && this._about.subTab === "issues" && !this._about.issues && !this._about.issuesLoading) void this._loadIssues();
+  }
+
+  private async _loadConfig(entryId?: string): Promise<void> {
+    if (!this.hass?.callApi) return;
+    this._cfg = { ...this._cfg, loading: true, error: "", savedMsg: "" };
+    try {
+      this._cfg = { ...this._cfg, ...(await loadIntegrationOptionsFlow(this.hass as ConfigHassApi, repoMeta.domain, entryId)) };
+    } catch (err) {
+      this._cfg = { ...this._cfg, loading: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  private async _saveConfig(): Promise<void> {
+    const flowId = this._cfg.flow?.flow_id;
+    if (!this.hass?.callApi || !flowId) return;
+    this._cfg = { ...this._cfg, saving: true, error: "", savedMsg: "" };
+    try {
+      await submitIntegrationOptionsFlow(this.hass as ConfigHassApi, flowId, this._cfg.values);
+      this._cfg = { ...this._cfg, saving: false, savedMsg: "Options saved." };
+    } catch (err) {
+      this._cfg = { ...this._cfg, saving: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  private async _loadIssues(): Promise<void> {
+    this._about = { ...this._about, issuesLoading: true, issuesError: "" };
+    try {
+      this._about = { ...this._about, issues: await fetchOpenGitHubIssues(repoMeta.githubRepo), issuesLoading: false };
+    } catch (err) {
+      this._about = { ...this._about, issuesLoading: false, issuesError: err instanceof Error ? err.message : String(err) };
+    }
   }
 
   private _renderDraft(d: PendingDraft) {
     return html`
-      <div class="card">
-        <strong>${d.title}</strong>
-        <div class="meta">${d.repo} · ${d.severity} · ${d.occurrences}x · ${d.last_seen}</div>
-        <pre>${d.body_preview}</pre>
-        <div class="row">
-          <button @click=${() => navigator.clipboard?.writeText(d.body_preview)}>Copy Markdown</button>
-          <button class="danger" @click=${() => this._action({ type: "ha_sentinel/dismiss_draft", draft_id: d.draft_id })}>Dismiss (+ Learn)</button>
-          <button class="primary" @click=${() => this._action({ type: "ha_sentinel/approve_draft", draft_id: d.draft_id })}>Submit to GitHub</button>
+      <div class="ha-glass-card interactive">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+          <strong>${d.title}</strong>
+          ${renderStatusPill(d.severity, d.severity === "critical" || d.severity === "high" ? "neg" : "warn")}
+        </div>
+        <div style="font-size:0.8rem;color:var(--muted);margin:4px 0 8px">${d.repo} · ${d.occurrences}x · ${d.last_seen}</div>
+        <pre class="draft-pre">${d.body_preview}</pre>
+        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px">
+          <button class="ha-ui-btn" @click=${() => { void navigator.clipboard?.writeText(d.body_preview); this._msg = "Markdown copied."; }}>Copy Markdown</button>
+          <button class="ha-ui-btn" @click=${() => this._action({ type: "ha_sentinel/dismiss_draft", draft_id: d.draft_id }, "Draft dismissed (+ learned).")}>Dismiss</button>
+          <button class="ha-ui-btn primary" @click=${() => this._action({ type: "ha_sentinel/approve_draft", draft_id: d.draft_id }, "Submitted to GitHub.")}>Submit to GitHub</button>
         </div>
       </div>
     `;
@@ -107,29 +169,27 @@ export class HaSentinelPanel extends LitElement {
 
   private _renderEcosystemTab() {
     const counts = Object.entries(this._snap?.classification_counts ?? {});
-    const hints: LocalHint[] = this._snap?.local_hints ?? [];
-    const pairs: EcosystemPair[] = this._snap?.ecosystem_pairs ?? [];
+    const hints = this._snap?.local_hints ?? [];
+    const pairs = this._snap?.ecosystem_pairs ?? [];
     return html`
-      <div class="list">
-        <div class="card">
-          <h3>Root-Cause Classification Breakdown</h3>
+      <div class="ha-tab-enter">
+        <div class="ha-glass-card">
+          <div class="ha-hero-eyebrow" style="margin-bottom:8px">Root-Cause Classification</div>
           ${counts.length
-            ? html`<div class="grid2">${counts.map(([k, v]) => html`<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`)}</div>`
-            : html`<div class="meta">No classified events recorded yet.</div>`}
+            ? html`<div class="ha-kpi-grid">${counts.map(([k, v]) => html`<div class="ha-glass-card" style="margin:0"><div style="font-size:1.3rem;font-weight:800">${v}</div><div class="ha-hero-sub">${k}</div></div>`)}</div>`
+            : html`<div style="font-size:0.84rem;color:var(--muted)">No classified events recorded yet.</div>`}
         </div>
-        <div class="card">
-          <h3>Correlated Integration & Add-on Ecosystem Pairs</h3>
+        <div class="ha-glass-card">
+          <div class="ha-hero-eyebrow" style="margin-bottom:8px">Ecosystem Pairs (${pairs.length})</div>
           ${pairs.length
-            ? pairs.map(
-                (p) => html`<div class="meta"><strong>${p.integration_name}</strong> (v${p.integration_version}) ↔ ${p.companions.map((c) => `${c.name} (v${c.version})`).join(", ")}</div>`
-              )
-            : html`<div class="meta">No paired Integration + Supervisor Add-on services detected.</div>`}
+            ? pairs.map((p) => html`<div style="font-size:0.84rem;padding:4px 0"><strong>${p.integration_name}</strong> (v${p.integration_version}) ↔ ${p.companions.map((c) => `${c.name} (v${c.version})`).join(", ")}</div>`)
+            : html`<div style="font-size:0.84rem;color:var(--muted)">No paired Integration + Supervisor Add-on services detected.</div>`}
         </div>
-        <div class="card">
-          <h3>Actionable Local Instance Hints</h3>
+        <div class="ha-glass-card">
+          <div class="ha-hero-eyebrow" style="margin-bottom:8px">Local Instance Hints (${hints.length})</div>
           ${hints.length
-            ? hints.map((h) => html`<div class="meta"><span class="badge">${h.category}</span> <strong>${h.target_key}</strong>: ${h.hint}</div>`)
-            : html`<div class="meta">No local instance issues detected.</div>`}
+            ? hints.map((h) => html`<div style="font-size:0.84rem;padding:4px 0">${renderStatusPill(h.category, "accent")} <strong>${h.target_key}</strong>: ${h.hint}</div>`)
+            : html`<div style="font-size:0.84rem;color:var(--muted)">No local instance issues detected.</div>`}
         </div>
       </div>
     `;
@@ -137,14 +197,14 @@ export class HaSentinelPanel extends LitElement {
 
   private _renderFinding(f: SecurityFinding) {
     return html`
-      <div class="card">
-        <div>
-          <span class="badge sev-${f.severity}">${f.severity}</span>
+      <div class="ha-glass-card interactive">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
           <strong>${f.title}</strong>
+          ${renderStatusPill(f.severity, f.severity === "critical" || f.severity === "high" ? "neg" : f.severity === "medium" ? "warn" : "neutral")}
         </div>
-        <div class="meta">${f.integration_name} (${f.domain}) · source: ${f.source}${f.repo ? ` · ${f.repo}` : ""}</div>
-        <div>${f.summary}</div>
-        ${f.advisory_url ? html`<div class="meta"><a href=${f.advisory_url} target="_blank" rel="noopener">View Advisory / Release</a></div>` : ""}
+        <div style="font-size:0.8rem;color:var(--muted);margin:4px 0 8px">${f.integration_name} (${f.domain}) · ${f.source}${f.repo ? ` · ${f.repo}` : ""}</div>
+        <div style="font-size:0.86rem;line-height:1.45">${f.summary}</div>
+        ${f.advisory_url ? html`<div style="margin-top:8px"><a class="ha-ui-btn" style="padding:5px 10px;font-size:0.78rem" href=${f.advisory_url} target="_blank" rel="noopener">View Advisory ↗</a></div>` : nothing}
       </div>
     `;
   }
@@ -152,35 +212,39 @@ export class HaSentinelPanel extends LitElement {
   private _renderRulesTab() {
     const o = this._snap?.options;
     const rules: LearnedRule[] = this._snap?.learned_rules ?? [];
+    const toggle = (key: string, label: string, checked: boolean) => html`
+      <label class="toggle-row">
+        <span style="font-size:0.88rem">${label}</span>
+        <input type="checkbox" .checked=${checked} @change=${(e: Event) => this._action({ type: "ha_sentinel/update_options", options: { [key]: (e.target as HTMLInputElement).checked } }, "Setting updated.")} />
+      </label>
+    `;
     return html`
-      <div class="list">
-        <div class="card">
-          <div class="toggle"><span>Dry-run mode (never submit to GitHub)</span><input type="checkbox" .checked=${Boolean(o?.dry_run)} @change=${(e: Event) => this._toggleOption("dry_run", (e.target as HTMLInputElement).checked)} /></div>
-          <div class="toggle"><span>Require approval before submitting</span><input type="checkbox" .checked=${Boolean(o?.require_approval)} @change=${(e: Event) => this._toggleOption("require_approval", (e.target as HTMLInputElement).checked)} /></div>
-          <div class="toggle"><span>Strict secret entropy guard</span><input type="checkbox" .checked=${Boolean(o?.strict_entropy_guard)} @change=${(e: Event) => this._toggleOption("strict_entropy_guard", (e.target as HTMLInputElement).checked)} /></div>
-          <div class="toggle"><span>Enable dynamic security analysis (OSV / GHSA)</span><input type="checkbox" .checked=${o?.security_scan_enabled !== false} @change=${(e: Event) => this._toggleOption("security_scan_enabled", (e.target as HTMLInputElement).checked)} /></div>
-          <div class="toggle"><span>Show panel in sidebar</span><input type="checkbox" .checked=${o?.sidebar_panel !== false} @change=${(e: Event) => this._toggleOption("sidebar_panel", (e.target as HTMLInputElement).checked)} /></div>
-          <div class="row" style="margin-top:12px">
-            <button @click=${() => this._action({ type: "ha_sentinel/clear_cooldowns" })}>Clear All Cooldowns</button>
-            <button @click=${() => this._action({ type: "ha_sentinel/reset_learning" })}>Reset Learned Rules</button>
+      <div class="ha-tab-enter">
+        <div class="ha-glass-card">
+          ${toggle("dry_run", "Dry-run mode (never submit to GitHub)", Boolean(o?.dry_run))}
+          ${toggle("require_approval", "Require approval before submitting", Boolean(o?.require_approval))}
+          ${toggle("strict_entropy_guard", "Strict secret entropy guard", Boolean(o?.strict_entropy_guard))}
+          ${toggle("security_scan_enabled", "Enable dynamic security analysis (OSV / GHSA)", o?.security_scan_enabled !== false)}
+          ${toggle("sidebar_panel", "Show panel in sidebar", o?.sidebar_panel !== false)}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+            <button class="ha-ui-btn" @click=${() => this._action({ type: "ha_sentinel/clear_cooldowns" }, "Cooldowns cleared.")}>Clear Cooldowns</button>
+            <button class="ha-ui-btn" @click=${() => this._action({ type: "ha_sentinel/reset_learning" }, "Learned rules reset.")}>Reset Learned Rules</button>
           </div>
         </div>
-        <div class="card">
-          <h3>Adaptive Learned Rules (${rules.length})</h3>
+        <div class="ha-glass-card">
+          <div class="ha-hero-eyebrow" style="margin-bottom:8px">Adaptive Learned Rules (${rules.length})</div>
           ${rules.length
-            ? rules.map(
-                (r) => html`
-                  <div class="toggle">
-                    <div>
-                      <span class="badge">${r.suppressed ? "suppressed" : "tracking"}</span>
-                      <strong>${r.target_key}</strong> · ${r.sample_message}
-                      <div class="meta">dismissals: ${r.dismissals}, invalid_closes: ${r.invalid_closes}</div>
-                    </div>
-                    <button class="danger" @click=${() => this._action({ type: "ha_sentinel/delete_learned_rule", signature: r.signature })}>Delete</button>
+            ? rules.map((r) => html`
+                <div class="toggle-row">
+                  <div>
+                    ${renderStatusPill(r.suppressed ? "Suppressed" : "Tracking", r.suppressed ? "warn" : "neutral")}
+                    <strong style="margin-left:6px">${r.target_key}</strong> · ${r.sample_message}
+                    <div style="font-size:0.76rem;color:var(--muted);margin-top:3px">dismissals: ${r.dismissals}, invalid_closes: ${r.invalid_closes}</div>
                   </div>
-                `
-              )
-            : html`<div class="meta">No adaptive rules learned yet. Dismissing drafts or closing issues as not_planned teaches HA Sentinel automatically.</div>`}
+                  <button class="ha-ui-btn" @click=${() => this._action({ type: "ha_sentinel/delete_learned_rule", signature: r.signature }, "Rule deleted.")}>Delete</button>
+                </div>
+              `)
+            : html`<div style="font-size:0.84rem;color:var(--muted)">No adaptive rules learned yet.</div>`}
         </div>
       </div>
     `;
@@ -189,52 +253,84 @@ export class HaSentinelPanel extends LitElement {
   protected render() {
     const s = this._snap?.stats;
     const findings = this._snap?.security_findings ?? [];
-    const navItems: Array<HaNavItem<"triage" | "report" | "ecosystem" | "security" | "rules">> = [
-      { id: "triage", label: `Triage (${this._snap?.drafts.length ?? 0})`, shortLabel: `Triage (${this._snap?.drafts.length ?? 0})`, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H5v-3h3.56c.69 1.19 1.97 2 3.45 2s2.75-.81 3.45-2H19v3z"/></svg>` },
-      { id: "report", label: "Report Issue", shortLabel: "Report", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 14h-2v-2h2v2zm0-4h-2V7h2v5zm1-7V3.5L18.5 8H14z"/></svg>` },
-      { id: "ecosystem", label: "Diagnostics & Ecosystem", shortLabel: "Ecosystem", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>` },
-      { id: "security", label: `Security (${findings.length})`, shortLabel: `Security (${findings.length})`, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>` },
-      { id: "rules", label: "Rules & Learning", shortLabel: "Rules", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>` },
+    const drafts = this._snap?.drafts ?? [];
+    const q = this._query.trim().toLowerCase();
+    const filteredDrafts = drafts.filter((d) => !q || `${d.title} ${d.repo}`.toLowerCase().includes(q));
+    const filteredFindings = findings.filter((f) => !q || `${f.title} ${f.domain} ${f.integration_name}`.toLowerCase().includes(q));
+
+    const navItems: HaNavItem<"triage" | "report" | "ecosystem" | "security" | "rules">[] = [
+      { id: "triage", label: "Triage", badge: drafts.length || undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H5v-3h3.56c.69 1.19 1.97 2 3.45 2s2.75-.81 3.45-2H19v3z"/></svg>` },
+      { id: "report", label: "Report", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 14h-2v-2h2v2zm0-4h-2V7h2v5z"/></svg>` },
+      { id: "ecosystem", label: "Ecosystem", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg>` },
+      { id: "security", label: "Security", badge: findings.length || undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>` },
+      { id: "rules", label: "Rules", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2z"/></svg>` },
     ];
     const icon = svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 14l-3.5-3.5 1.41-1.41L11 12.17l4.59-4.58L17 9l-6 6z"/></svg>`;
-    const actions = html`
-      <button class="ha-icon-btn" title="Security Scan" aria-label="Security Scan" ?disabled=${this._busy}
-        @click=${() => this._action({ type: "ha_sentinel/run_security_scan" })}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 11h-2V7h2v6zm0 4h-2v-2h2v2z"/></svg>
-      </button>
-      <button class="ha-icon-btn" title="Re-scan" aria-label="Re-scan" ?disabled=${this._busy}
-        @click=${() => this._action({ type: "ha_sentinel/scan_now" })}>
-        <svg class=${this._busy ? "ha-spin" : ""} width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
-      </button>
-    `;
     return html`
-      ${renderHaTopBar({ host: this, title: "HA Sentinel", icon, actions })}
-      ${renderHaNav(navItems, this._tab, (id) => (this._tab = id), "HA Sentinel sections")}
+      ${renderHaTopBar({
+        host: this,
+        title: "HA Sentinel",
+        icon,
+        showBack: this._tab !== "triage",
+        onBack: () => (this._tab = "triage"),
+        actions: html`
+          <button class="ha-icon-btn" title="Security Scan" aria-label="Security Scan" ?disabled=${this._busy} @click=${() => this._action({ type: "ha_sentinel/run_security_scan" }, "Security scan finished.")}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 11h-2V7h2v6zm0 4h-2v-2h2v2z"/></svg>
+          </button>
+          <button class="ha-icon-btn" title="Re-scan" aria-label="Re-scan" ?disabled=${this._busy} @click=${() => this._action({ type: "ha_sentinel/scan_now" }, "Scan finished.")}>
+            <svg class=${this._busy ? "ha-spin" : ""} width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+          </button>
+        `,
+      })}
       <div class="ha-content">
-        <div class="sub">
-          Instance: <code>${this._snap?.instance_id || "..."}</code> ·
-          Profiles: ${(this._snap?.profiles ?? []).join(", ") || "default"}
-        </div>
-        ${this._error ? html`<div class="err">${this._error}</div>` : ""}
-        <div class="stats">
-          <div class="stat"><div class="v">${s?.pending_drafts ?? 0}</div><div class="k">Pending Drafts</div></div>
-          <div class="stat"><div class="v">${s?.submitted ?? 0}</div><div class="k">Submitted</div></div>
-          <div class="stat"><div class="v">${s?.suppressed ?? 0}</div><div class="k">Suppressed</div></div>
-          <div class="stat"><div class="v">${s?.security_findings ?? 0}</div><div class="k">Security Findings</div></div>
-          <div class="stat"><div class="v">${s?.analytics_reports ?? 0}</div><div class="k">Analytics Reports</div></div>
-        </div>
-        ${!this._snap && this._busy
-          ? html`<div class="card"><div class="ha-skeleton" style="width:100%;height:120px"></div></div>`
-          : this._tab === "triage"
-            ? html`<div class="list">${this._snap?.drafts.length ? this._snap.drafts.map((d) => this._renderDraft(d)) : html`<div class="card">No pending issue drafts.</div>`}</div>`
-            : this._tab === "report"
-              ? html`<ha-sentinel-report-tab .hass=${this.hass} .targets=${this._snap?.targets ?? []} .dryRun=${Boolean(this._snap?.options.dry_run)} @issue-submitted=${() => this._load()}></ha-sentinel-report-tab>`
-              : this._tab === "ecosystem"
-              ? this._renderEcosystemTab()
-              : this._tab === "security"
-                ? html`<div class="list">${findings.length ? findings.map((f) => this._renderFinding(f)) : html`<div class="card">No custom integration security or compatibility findings detected.</div>`}</div>`
-                : this._renderRulesTab()}
+        ${!this._snap
+          ? renderSkeletonCards(4, 90)
+          : html`
+              ${this._tab !== "system"
+                ? renderHeroCard({
+                    eyebrow: `Instance ${this._snap.instance_id || "default"}`,
+                    value: `${s?.pending_drafts ?? 0} Pending Drafts`,
+                    subtitle: `Submitted: ${s?.submitted ?? 0} · Suppressed: ${s?.suppressed ?? 0} · Security: ${s?.security_findings ?? 0}`,
+                    badge: renderStatusPill(this._snap.options.dry_run ? "Dry Run" : "Live", this._snap.options.dry_run ? "warn" : "pos"),
+                  })
+                : nothing}
+              ${this._tab === "triage" || this._tab === "security"
+                ? renderSearchFilterBar({ query: this._query, placeholder: "Filter by repo, domain, or title...", onQueryChange: (v) => (this._query = v) })
+                : nothing}
+              ${this._tab === "triage"
+                ? filteredDrafts.length
+                  ? filteredDrafts.map((d) => this._renderDraft(d))
+                  : renderEmptyState({ title: "No Pending Drafts", subtitle: "Everything looks clean." })
+                : this._tab === "report"
+                  ? html`<ha-sentinel-report-tab .hass=${this.hass} .targets=${this._snap.targets ?? []} .dryRun=${Boolean(this._snap.options.dry_run)} @issue-submitted=${() => this._load()}></ha-sentinel-report-tab>`
+                  : this._tab === "ecosystem"
+                    ? this._renderEcosystemTab()
+                    : this._tab === "security"
+                      ? filteredFindings.length
+                        ? filteredFindings.map((f) => this._renderFinding(f))
+                        : renderEmptyState({ title: "No Security Findings", subtitle: "No compatibility or security alerts detected." })
+                      : this._tab === "rules"
+                        ? this._renderRulesTab()
+                        : html`
+                            <div class="ha-subtabs">
+                              <button class="ha-subtab ${this._sysTab === "config" ? "active" : ""}" @click=${() => this._openSystem("config")}>Integration Config</button>
+                              <button class="ha-subtab ${this._sysTab === "about" ? "active" : ""}" @click=${() => this._openSystem("about")}>About & README</button>
+                            </div>
+                            ${this._sysTab === "config"
+                              ? renderConfigView(repoMeta.domain, this._cfg, (k, v) => (this._cfg = { ...this._cfg, values: { ...this._cfg.values, [k]: v } }), () => void this._saveConfig(), (eid) => void this._loadConfig(eid), this)
+                              : renderAboutView(repoMeta, this._about, (patch) => {
+                                  this._about = { ...this._about, ...patch };
+                                  if (patch.subTab === "issues" && !this._about.issues && !this._about.issuesLoading) void this._loadIssues();
+                                }, () => void this._loadIssues())}
+                          `}
+            `}
       </div>
+      ${renderHaNav(navItems, this._tab === "system" ? "triage" : this._tab, (id) => (this._tab = id), "HA Sentinel sections", {
+        active: this._tab === "system",
+        label: "Config & About",
+        onClick: () => this._openSystem(this._sysTab),
+      })}
+      ${renderToast(this._error || this._msg, this._error ? "err" : "ok", undefined, undefined, () => { this._error = ""; this._msg = ""; })}
     `;
   }
 }
