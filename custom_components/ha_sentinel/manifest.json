@@ -18,6 +18,7 @@
   ],
   "dependencies": [
     "http",
+    "panel_custom",
     "repairs"
   ],
   "documentation": "https://github.com/FaserF/ha-sentinel",
