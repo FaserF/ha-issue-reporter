@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import deque
+from typing import Any
 
 from custom_components.ha_sentinel.log_monitor import (
     IN_REPORTER_PIPELINE,
@@ -288,3 +289,82 @@ def test_addon_log_nginx_info_ignored_and_unprefixed_error_captured() -> None:
         deque(maxlen=20),
     )
     assert component_prefixed == []
+
+
+def test_addon_log_unhandled_rejected_promise_and_perl_stack_captured() -> None:
+    """Ensure Perl/Mojolicious unhandled rejected promises and stack lines are captured."""
+    target = TargetInfo(
+        target_key="addon:605cee21_dbf",
+        kind="addon",
+        identifier="605cee21_dbf",
+        short_name="dbf",
+        name="DBF (DB-Infoscreen)",
+        version="1.1.16",
+        repo_owner="FaserF",
+        repo_name="hassio-addons",
+        repo_url="https://github.com/FaserF/hassio-addons",
+    )
+    seen: deque[str] = deque(maxlen=100)
+    raw_logs = "\n".join(
+        [
+            "Unhandled rejected promise: Transaction already destroyed at /usr/local/share/perl5/site_perl/Mojo/Promise.pm line 250.",
+            " at /usr/local/share/perl5/site_perl/Mojo/Reactor/Poll.pm line 129.",
+        ]
+    )
+
+    events = parse_addon_log_lines(target, raw_logs, logging.ERROR, seen)
+    assert len(events) == 1
+    assert events[0].severity == "ERROR"
+    assert (
+        "Unhandled rejected promise: Transaction already destroyed" in events[0].message
+    )
+    assert "Mojo/Reactor/Poll.pm line 129" in events[0].traceback
+
+
+async def test_async_poll_addon_logs_detects_stuck_startup(
+    hass: Any,
+) -> None:
+    """Ensure add-ons stuck in 'startup' across consecutive polls emit AddonStartupStuckError."""
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from custom_components.ha_sentinel.log_monitor import async_poll_addon_logs
+
+    target = TargetInfo(
+        target_key="addon:605cee21_dbf",
+        kind="addon",
+        identifier="605cee21_dbf",
+        short_name="dbf",
+        name="DBF (DB-Infoscreen)",
+        version="1.1.16",
+        enabled=True,
+    )
+    targets = {target.target_key: target}
+    seen_map: dict[str, deque[str]] = {}
+    startup_counts: dict[str, int] = {}
+    hassio = MagicMock()
+    hassio.send_command = AsyncMock(return_value="[info] Starting...\n")
+    hass.data["hassio"] = hassio
+
+    with patch(
+        "custom_components.ha_sentinel.log_monitor.is_hassio", return_value=True
+    ):
+        first = await async_poll_addon_logs(
+            hass,
+            targets,
+            seen_map,
+            lambda _t: logging.ERROR,
+            addon_states={"605cee21_dbf": "startup"},
+            startup_counts=startup_counts,
+        )
+        assert first == []
+        second = await async_poll_addon_logs(
+            hass,
+            targets,
+            seen_map,
+            lambda _t: logging.ERROR,
+            addon_states={"605cee21_dbf": "startup"},
+            startup_counts=startup_counts,
+        )
+    assert len(second) == 1
+    assert second[0].exception_type == "AddonStartupStuckError"
+    assert "stuck in 'startup' state" in second[0].message

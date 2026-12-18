@@ -69,7 +69,8 @@ _UNPREFIXED_ADDON_ERROR_RE = re.compile(
     r"(?:"
     r"[A-Za-z0-9_./-][A-Za-z0-9_ ./-]{2,80}\s+failed:(?:\s+\S.*)?$|"
     r"failed\s+to\s+[^:\n]+:\s*\S.*$|"
-    r"[A-Z][A-Za-z0-9]+(?:Error|Exception|Fault):\s+\S.*"
+    r"[A-Z][A-Za-z0-9]+(?:Error|Exception|Fault):\s+\S.*|"
+    r".*\s+at\s+/\S+\.(?:pm|pl|rb|php)\s+line\s+\d+\.?$"
     r")",
     re.IGNORECASE,
 )
@@ -78,10 +79,22 @@ _DECORATIVE_LINE_RE = re.compile(
     r"^(?:\[?\d{2}:\d{2}:\d{2}\]?\s*)?(?:ERROR|WARN(?:ING)?|CRITICAL|FATAL)?\s*[:|-]?\s*[\s\u2500-\u257f\-=*~_:|/\\#•·⚠️🚨❌]+$"
 )
 _STACK_START_RE = re.compile(
-    r"^(?:Traceback \(most recent call last\):|UnhandledPromiseRejection|panic:|fatal error:)",
+    r"^(?:"
+    r"Traceback \(most recent call last\):|"
+    r"UnhandledPromiseRejection|"
+    r"Unhandled\s+(?:rejected\s+promise|promise\s+rejection|exception|rejection)|"
+    r"Uncaught\s+(?:exception|\(in\s+promise\))|"
+    r"(?:Task|Future)\s+exception\s+was\s+never\s+retrieved|"
+    r"panic:|fatal\s+error:|"
+    r"thread\s+'[^']+'\s+panicked\s+at|"
+    r"Segmentation\s+fault(?:\s+\(core\s+dumped\))?|"
+    r"Out\s+of\s+memory|OOMKilled"
+    r")",
     re.IGNORECASE,
 )
-_STACK_CONT_RE = re.compile(r"^(?:\s{2,}|\t|File \"|Caused by:|goroutine \d+|at )")
+_STACK_CONT_RE = re.compile(
+    r"^(?:\s{2,}|\t|\s+at\s+|File \"|Caused by:|goroutine \d+|at )"
+)
 
 _PINO_LEVEL_MAP: dict[int, tuple[int, str]] = {
     10: (logging.DEBUG, "DEBUG"),
@@ -537,6 +550,7 @@ async def async_poll_addon_logs(
     min_level_resolver: Callable[[TargetInfo], int],
     *,
     addon_states: dict[str, str] | None = None,
+    startup_counts: dict[str, int] | None = None,
 ) -> list[LogEvent]:
     """Poll incremental logs and error states for enabled Supervisor add-ons."""
     if not is_hassio(hass):
@@ -573,29 +587,50 @@ async def async_poll_addon_logs(
                 LOGGER.debug("Log fetch on %s failed (%s)", endpoint, err)
 
         parsed = parse_addon_log_lines(target, raw_text, min_lvl, seen_hashes)
+        state = addon_states.get(target.identifier) if addon_states else None
+        if startup_counts is not None:
+            if state == "startup":
+                startup_counts[target.identifier] = (
+                    startup_counts.get(target.identifier, 0) + 1
+                )
+            else:
+                startup_counts.pop(target.identifier, None)
+
         if parsed:
             collected.extend(parsed)
-        elif (
-            addon_states
-            and addon_states.get(target.identifier) == "error"
-            and logging.ERROR >= min_lvl
-        ):
-            tail_excerpt = "\n".join(
-                _ANSI_ESCAPE_RE.sub("", line) for line in raw_text.splitlines()[-30:]
-            ).strip()
-            collected.append(
-                LogEvent(
-                    target_key=target.target_key,
-                    kind=TARGET_ADDON,
-                    logger_name=f"addon.{target.short_name}",
-                    severity="ERROR",
-                    levelno=logging.ERROR,
-                    message=f"Supervisor reports add-on '{target.name}' ({target.identifier}) is in error state",
-                    traceback=tail_excerpt
-                    or "No container error output returned by Supervisor logs endpoint.",
-                    exception_type="AddonStateError",
-                    timestamp=datetime.now(UTC).isoformat(),
-                )
+        elif state in ("error", "startup") and logging.ERROR >= min_lvl:
+            is_stuck_startup = (
+                state == "startup"
+                and startup_counts is not None
+                and startup_counts.get(target.identifier, 0) >= 2
             )
+            if state == "error" or is_stuck_startup:
+                tail_excerpt = "\n".join(
+                    _ANSI_ESCAPE_RE.sub("", line)
+                    for line in raw_text.splitlines()[-30:]
+                ).strip()
+                msg = (
+                    f"Supervisor reports add-on '{target.name}' ({target.identifier}) is in error state"
+                    if state == "error"
+                    else f"Supervisor reports add-on '{target.name}' ({target.identifier}) stuck in 'startup' state across {startup_counts[target.identifier]} consecutive checks"
+                )
+                collected.append(
+                    LogEvent(
+                        target_key=target.target_key,
+                        kind=TARGET_ADDON,
+                        logger_name=f"addon.{target.short_name}",
+                        severity="ERROR",
+                        levelno=logging.ERROR,
+                        message=msg,
+                        traceback=tail_excerpt
+                        or "No container error output returned by Supervisor logs endpoint.",
+                        exception_type=(
+                            "AddonStateError"
+                            if state == "error"
+                            else "AddonStartupStuckError"
+                        ),
+                        timestamp=datetime.now(UTC).isoformat(),
+                    )
+                )
 
     return collected

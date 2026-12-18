@@ -116,6 +116,7 @@ class HaSentinelCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._unsub_dispatcher: CALLBACK_TYPE | None = None
         self._handler_attached = False
         self._last_discovery_at: datetime | None = None
+        self._addon_startup_counts: dict[str, int] = {}
 
     @property
     def pending_drafts(self) -> dict[str, PendingDraft]:
@@ -468,6 +469,7 @@ class HaSentinelCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.store.seen_addon_hashes,
             self._target_min_levelno,
             addon_states=addon_states,
+            startup_counts=self._addon_startup_counts,
         )
         async with self._process_lock:
             for ev in addon_events:
