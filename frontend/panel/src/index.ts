@@ -28,7 +28,7 @@ import {
   renderStatusPill,
   renderToast,
   submitIntegrationOptionsFlow,
-} from "../../shared/ha-ui";
+} from "@faserf/ha-ui";
 import type { HassLike, LearnedRule, PendingDraft, SecurityFinding, SentinelSnapshot } from "../../shared/types";
 import "./report-issue-tab";
 
