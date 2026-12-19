@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "lit": "^3.3.0",
-    "@faserf/ha-ui": "^2.1.0"
+    "@faserf/ha-ui": "^2.2.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
